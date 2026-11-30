@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - prod
-  pull_request:
-    branches:
-      - prod
 
 jobs:
   deploy_to_vm:
@@ -37,7 +34,7 @@ jobs:
             if [ "${CHANGED_SERVICE}" = "snippet-searcher-infra" ]; then
               echo "Redeploy completo de infra (prod)"
               set -a; . ./.env; set +a
-              docker stack deploy --with-registry-auth -c docker-stack.yml snippet
+              docker stack deploy --with-registry-auth --prune -c docker-stack.yml snippet
               docker service update --force --detach snippet_nginx
             else
               echo "Redeploy solo de ${CHANGED_SERVICE} (prod)"
