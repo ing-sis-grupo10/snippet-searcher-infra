@@ -10,6 +10,13 @@ services:
       - ./certbot/www:/var/www/certbot
     networks:
       - snippet-net
+    command: /bin/sh -c "while :; do sleep 6h & wait $${!}; nginx -s reload; done & nginx -g 'daemon off;'"
+  certbot:
+    image: certbot/certbot
+    entrypoint: /bin/sh -c "trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done"
+    volumes:
+      - ./certbot/conf:/etc/letsencrypt
+      - ./certbot/www:/var/www/certbot
 
   snippet-service:
     image: ghcr.io/ing-sis-grupo10/snippet-service:${IMAGE_TAG}
