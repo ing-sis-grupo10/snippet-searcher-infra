@@ -27,6 +27,9 @@ services:
       JAVA_TOOL_OPTIONS: -Xmx512m
       AUTH0_DOMAIN: ${AUTH0_DOMAIN}
       AUTH0_AUDIENCE: ${AUTH0_AUDIENCE}
+      PERMISSION_SERVICE_URL: http://permission-service:8080
+      PRINTSCRIPT_SERVICE_URL: http://printscript-service:8080
+      ASSET_SERVICE_URL: http://asset-service:8080/v1/asset
     networks:
       - snippet-net
 
@@ -69,7 +72,6 @@ services:
     networks:
       - snippet-net
 
-
   azurite:
     image: mcr.microsoft.com/azure-storage/azurite
     command: azurite-blob --blobHost 0.0.0.0 --blobPort 10000
@@ -99,4 +101,5 @@ networks:
 volumes:
   snippet-db-data:
   permission-db-data:
+  azurite-data:
 
