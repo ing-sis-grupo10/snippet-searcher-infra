@@ -27,6 +27,9 @@ services:
       JAVA_TOOL_OPTIONS: -Xmx512m
       AUTH0_DOMAIN: ${AUTH0_DOMAIN}
       AUTH0_AUDIENCE: ${AUTH0_AUDIENCE}
+      PERMISSION_SERVICE_URL: http://permission-service:8080
+      PRINTSCRIPT_SERVICE_URL: http://printscript-service:8080
+      ASSET_SERVICE_URL: http://asset-service:8080/v1/asset
     networks:
       - snippet-net
 
@@ -69,6 +72,23 @@ services:
     networks:
       - snippet-net
 
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite
+    command: azurite-blob --blobHost 0.0.0.0 --blobPort 10000
+    volumes:
+      - azurite-data:/data
+    networks:
+      - snippet-net
+
+  asset-service:
+    image: ghcr.io/austral-ingsis/snippet-asset-service:latest
+    environment:
+      AZURE_HOST: http://azurite
+      AZURE_STORAGE_CONNECTION_STRING: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
+      NEW_RELIC_AGENT_ENABLED: "false"
+    networks:
+      - snippet-net
+
   redis:
     image: redis:7-alpine
     networks:
@@ -81,4 +101,5 @@ networks:
 volumes:
   snippet-db-data:
   permission-db-data:
+  azurite-data:
 
