@@ -37,6 +37,9 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${SNIPPET_DB_PASSWORD}
       AUTH0_DOMAIN: ${AUTH0_DOMAIN}
       AUTH0_AUDIENCE: ${AUTH0_AUDIENCE}
+      PERMISSION_SERVICE_URL: http://permission-service:8080
+      PRINTSCRIPT_SERVICE_URL: http://printscript-service:8080
+      ASSET_SERVICE_URL: http://asset-service:8080/v1/asset
     ports:
       - "8082:8080"
     depends_on:
@@ -76,6 +79,27 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite
+    container_name: azurite
+    command: azurite-blob --blobHost 0.0.0.0 --blobPort 10000
+    volumes:
+      - azurite-data:/data
+    restart: unless-stopped
+
+  asset-service:
+    image: ghcr.io/austral-ingsis/snippet-asset-service:latest
+    container_name: asset-service
+    environment:
+      AZURE_HOST: http://azurite
+      AZURE_STORAGE_CONNECTION_STRING: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
+      NEW_RELIC_AGENT_ENABLED: "false"
+    ports:
+      - "8084:8080"
+    depends_on:
+      - azurite
+    restart: unless-stopped
+
   redis:
     image: redis:7-alpine
     container_name: redis
@@ -86,6 +110,7 @@ services:
 volumes:
   snippet-db-data:
   permission-db-data:
+  azurite-data:
 
 secrets:
   github_actor:
