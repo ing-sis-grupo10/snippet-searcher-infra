@@ -7,6 +7,8 @@ package "Snippet DB (PostgreSQL)" {
     entity "snippet" as snippet {
         * id : UUID <<PK>>
         --
+        * content_id : UUID
+        formatted_content_id : UUID
         * owner_id : VARCHAR
         * name : VARCHAR
         description : TEXT
@@ -75,8 +77,8 @@ package "Permission DB (PostgreSQL)" {
 
 package "Azure Blob Storage" {
     entity "contenedor snippets" as blob {
-        snippets/{id}/original
-        snippets/{id}/formatted
+        snippets/{content_id}
+        snippets/{formatted_content_id}
     }
 }
 

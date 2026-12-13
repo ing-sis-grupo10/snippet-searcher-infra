@@ -22,7 +22,7 @@ else versión distinta
     snippet -> sdb : UPDATE language_version
     snippet -> sdb : snippets del lenguaje:\nlintStatus = PENDING, lintRevision + 1
     loop por cada snippet del lenguaje
-        snippet -> assets : lee "snippets/{id}/original"
+        snippet -> assets : lee "snippets/{contentId}"
         snippet -> sdb : reglas de lint del owner
         snippet -> redis : XADD lint-requests.<lenguaje>\n{ snippetId, revision, content, version, rules }
     end

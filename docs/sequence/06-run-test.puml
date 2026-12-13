@@ -25,7 +25,7 @@ alt sin acceso
 else OWNER o READ
     perm --> snippet : OWNER / READ
     snippet -> sdb : obtiene el test (inputs, expectedOutputs) y la versión
-    snippet -> assets : lee "snippets/{id}/original"
+    snippet -> assets : lee "snippets/{contentId}"
     snippet -> snippet : URL del servicio del lenguaje\n(languages.<lenguaje>.url)
     snippet -> runner : POST /test { content, version, inputs, expectedOutputs }
     runner -> runner : ejecuta, entregando inputs en orden,\ncaptura cada salida y decide si pasó

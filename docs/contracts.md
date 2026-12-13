@@ -28,6 +28,9 @@ Las violaciones de lint (`violations`) usan este mismo formato.
 
 Cuando el pedido está mal armado, la respuesta es `400 Bad Request` con `{ "message": "..." }`.
 
+Cuando Snippet Service no puede responder porque otro servicio no está disponible (permisos, archivos o un
+lenguaje), la respuesta es `503 Service Unavailable` con `{ "message": "..." }`.
+
 ---
 
 ## Snippet Service (público, vía nginx bajo `/api`)
@@ -102,8 +105,23 @@ Contenido en Azure Blob Storage, contenedor `snippets`:
 
 | Blob | Contenido |
 |---|---|
-| `snippets/{id}/original` | Lo que subió el usuario |
-| `snippets/{id}/formatted` | Última versión formateada con las reglas del owner |
+| `snippets/{contentId}` | Lo que subió el usuario |
+| `snippets/{formattedContentId}` | Última versión formateada con las reglas del owner |
+
+Un blob nunca se pisa: cada versión del código se guarda con un id nuevo, y la fila del snippet dice cuál es
+el vigente.
+
+### Lenguajes
+
+| Método | Ruta | Descripción | US |
+|---|---|---|---|
+| GET | `/languages` | Lenguajes y versiones que se pueden elegir | #1, #3 |
+
+```json
+[{ "language": "printscript", "versions": ["1.0", "1.1"], "defaultVersion": "1.1" }]
+```
+
+Se arma con el `/info` de cada servicio de lenguaje. Si uno no responde, no aparece en la lista.
 
 ### Tests
 
