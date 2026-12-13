@@ -9,8 +9,8 @@ participant "Snippet Service" as snippet
 database "Snippet DB" as sdb
 participant "Azure Blob Storage" as assets
 queue "Redis Streams" as redis
-participant "PrintScript Service\n(worker A)" as workerA
-participant "PrintScript Service\n(worker B)" as workerB
+participant "Servicio de lenguaje\n(worker A)" as workerA
+participant "Servicio de lenguaje\n(worker B)" as workerB
 
 user -> ui : habilita / deshabilita reglas
 ui -> nginx : PUT /api/rules/lint (JWT)
@@ -26,30 +26,30 @@ ui --> user : reglas guardadas (re-linteo en curso)
 
 loop por cada snippet del usuario
     snippet -> assets : lee "snippets/{id}/original"
-    snippet -> redis : XADD lint-requests\n{ snippetId, revision, content, version, rules }
+    snippet -> redis : XADD lint-requests.<lenguaje>\n{ snippetId, revision, content, version, rules }
 end
 
 == Procesamiento con tolerancia a fallos ==
 
-workerA -> redis : XREADGROUP lint-requests (grupo printscript)
+workerA -> redis : XREADGROUP lint-requests.<lenguaje>\n(grupo del lenguaje)
 redis --> workerA : mensaje snippet X
 workerA -> workerA : lintea snippet X
 
 alt worker A termina bien
-    workerA -> redis : XADD lint-results\n{ snippetId, revision, status: VALID | INVALID, violations }
-    workerA -> redis : XACK lint-requests
+    workerA -> redis : XADD lint-results\n{ language, snippetId, revision, status: VALID | INVALID, violations }
+    workerA -> redis : XACK lint-requests.<lenguaje>
 else worker A se cae antes del ACK
     workerA -[#red]> workerA : se cae
     note over redis : el mensaje queda pendiente\n(sin ACK) en el consumer group
-    workerB -> redis : XAUTOCLAIM lint-requests\n(mensajes inactivos hace más de N segundos)
+    workerB -> redis : XAUTOCLAIM lint-requests.<lenguaje>\n(mensajes inactivos hace más de N segundos)
     redis --> workerB : mensaje snippet X (entregas = 2)
     alt entregas <= 3
         workerB -> workerB : lintea snippet X
-        workerB -> redis : XADD lint-results { snippetId, revision, status, violations }
+        workerB -> redis : XADD lint-results { language, snippetId, revision, status, violations }
     else entregas > 3 (el snippet hace fallar al worker)
-        workerB -> redis : XADD lint-results { snippetId, revision, status: FAILED }
+        workerB -> redis : XADD lint-results { language, snippetId, revision, status: FAILED }
     end
-    workerB -> redis : XACK lint-requests
+    workerB -> redis : XACK lint-requests.<lenguaje>
 end
 
 == Resultados ==
@@ -64,7 +64,7 @@ snippet -> redis : XACK lint-results
 
 note over user, redis
   Formateo (US #11, #12): mismo flujo con PUT /rules/format,
-  format-requests / format-results y formatStatus. Al recibir el
+  format-requests.<lenguaje> / format-results y formatStatus. Al recibir el
   resultado, Snippet Service guarda "snippets/{id}/formatted" en Blob Storage.
 end note
 

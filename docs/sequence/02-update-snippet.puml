@@ -7,7 +7,7 @@ participant "UI" as ui
 participant "nginx" as nginx
 participant "Snippet Service" as snippet
 participant "Permission Service" as perm
-participant "PrintScript Service" as runner
+participant "Servicio de lenguaje\n(PrintScript)" as runner
 participant "Azure Blob Storage" as assets
 database "Snippet DB" as sdb
 queue "Redis Streams" as redis
@@ -38,9 +38,9 @@ else es OWNER
         snippet -> assets : reemplaza "snippets/{id}/original"
         snippet -> sdb : UPDATE snippet (datos, lintStatus = PENDING,\nformatStatus = PENDING, revisiones + 1)
         snippet -> sdb : marca tests como PENDING
-        snippet -> redis : XADD lint-requests { snippetId, revision, ... }
-        snippet -> redis : XADD format-requests { snippetId, revision, ... }
-        snippet -> redis : XADD test-requests (uno por test)\n{ snippetId, testId, content, version, inputs, expectedOutputs }
+        snippet -> redis : XADD lint-requests.<lenguaje> { snippetId, revision, ... }
+        snippet -> redis : XADD format-requests.<lenguaje> { snippetId, revision, ... }
+        snippet -> redis : XADD test-requests.<lenguaje> (uno por test)\n{ snippetId, testId, content, version, inputs, expectedOutputs }
 
         snippet --> nginx : 200 { snippet }
         nginx --> ui : 200 { snippet }
@@ -51,10 +51,10 @@ end
 == Procesamiento asincrónico de los tests (no bloquea el update) ==
 
 loop por cada test pendiente
-    redis -> runner : XREADGROUP test-requests
-    runner -> runner : ejecuta con los inputs y compara outputs
-    runner -> redis : XADD test-results { snippetId, testId, passed, outputs, error }
-    runner -> redis : XACK test-requests
+    redis -> runner : XREADGROUP test-requests.<lenguaje>
+    runner -> runner : ejecuta con los inputs y decide si pasó
+    runner -> redis : XADD test-results { language, snippetId, testId, passed, outputs, error }
+    runner -> redis : XACK test-requests.<lenguaje>
     redis -> snippet : XREADGROUP test-results
     snippet -> sdb : guarda last_status, last_outputs, last_run_at
     snippet -> redis : XACK test-results

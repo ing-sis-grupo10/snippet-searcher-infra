@@ -9,7 +9,7 @@ participant "Snippet Service" as snippet
 participant "Permission Service" as perm
 database "Snippet DB" as sdb
 participant "Azure Blob Storage" as assets
-participant "PrintScript Service" as runner
+participant "Servicio de lenguaje\n(PrintScript)" as runner
 
 user -> ui : abre el snippet y elige "correr test"
 ui -> nginx : POST /api/snippets/{id}/tests/{testId}/run (JWT)
@@ -26,8 +26,9 @@ else OWNER o READ
     perm --> snippet : OWNER / READ
     snippet -> sdb : obtiene el test (inputs, expectedOutputs) y la versión
     snippet -> assets : lee "snippets/{id}/original"
+    snippet -> snippet : URL del servicio del lenguaje\n(languages.<lenguaje>.url)
     snippet -> runner : POST /test { content, version, inputs, expectedOutputs }
-    runner -> runner : ejecuta, entregando inputs en orden\ny capturando cada println
+    runner -> runner : ejecuta, entregando inputs en orden,\ncaptura cada salida y decide si pasó
     runner --> snippet : 200 { passed, outputs, error }
     snippet -> sdb : guarda last_status, last_outputs, last_run_at
     snippet --> nginx : 200 { passed, outputs, error }

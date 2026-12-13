@@ -168,6 +168,6 @@ Todos los usuarios están autenticados con Auth0. Por snippet hay dos permisos: 
 **Como** administrador de la plataforma **quiero** que al publicarse una versión nueva del parser se re-validen todos los snippets **para** que su estado refleje el comportamiento actual del lenguaje.
 
 **Criterios de aceptación**
-- Al arrancar, PrintScript Service informa la versión del parser que usa.
+- Al arrancar, cada servicio de lenguaje informa la versión de su motor (`implementationVersion`; en PrintScript, la de la librería).
 - Si es distinta de la última registrada, se encola el re-linteo de todos los snippets de ese lenguaje.
 - Usa el mismo procesamiento asíncrono y tolerante a fallos que #15.
