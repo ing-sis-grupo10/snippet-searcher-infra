@@ -237,6 +237,7 @@ pedido: `/execute` responde `200` con `error` y las salidas producidas hasta ese
 
 - La ejecución se corta en el primer error.
 - Tiempo máximo de ejecución: 5 segundos (configurable). Si se excede, `error` es `"Tiempo de ejecución excedido"`.
+  Las salidas producidas antes del corte no se devuelven: `outputs` viene vacío.
 
 ### Tests
 
@@ -278,6 +279,8 @@ En los pedidos (`/lint`, `/format`) las reglas se envían como `{ name, enabled,
 tipo JSON:
 
 - Una regla que no se envía toma el valor del catálogo.
+- Una regla con `value: null` toma el valor por defecto del catálogo (en las `flag`, `null` ya es su valor):
+  así un cliente puede enviar solo `{ name, enabled }`.
 - `enabled: false` significa que la regla no se aplica.
 - Una regla desconocida o repetida, o un valor de otro tipo o fuera de `options`, responde `400`.
 
