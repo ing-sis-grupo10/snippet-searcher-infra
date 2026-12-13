@@ -28,20 +28,22 @@ alt snippet inválido
 else snippet válido
     runner --> snippet : 200 { valid: true }
 
-    snippet -> snippet : genera id (UUID)
-    snippet -> assets : sube "snippets/{id}/original"
-    snippet -> sdb : INSERT snippet (lintStatus = PENDING, formatStatus = PENDING)
+    note over snippet : Preparar: todavía nadie lo ve
+    snippet -> snippet : genera id y contentId (UUID)
+    snippet -> assets : sube "snippets/{contentId}"
     snippet -> perm : POST /permissions { userId, snippetId, OWNER }
 
-    alt falla la creación del permiso
+    alt falla alguno de los dos
         perm --> snippet : error
-        snippet -> sdb : DELETE snippet
-        snippet -> assets : borra "snippets/{id}/original"
+        snippet -> assets : borra "snippets/{contentId}"
         snippet --> nginx : 503
         nginx --> ui : 503
         ui --> user : informa que no se pudo crear
-    else permiso creado
+    else todo preparado
         perm --> snippet : 201
+
+        note over snippet : Confirmar: recién acá existe el snippet
+        snippet -> sdb : INSERT snippet (contentId, lintStatus = PENDING, formatStatus = PENDING)
 
         snippet -> sdb : obtiene reglas de lint y formato del usuario
         snippet -> redis : XADD lint-requests.<lenguaje> { snippetId, revision, content, version, rules }
@@ -53,9 +55,9 @@ else snippet válido
     end
 end
 
-note over snippet, assets
-  El contenido se sube antes del INSERT: si el INSERT falla,
-  queda a lo sumo un blob huérfano, nunca una fila sin contenido.
+note over snippet, sdb
+  La fila se guarda última: si existe, el snippet está completo.
+  Si algo se corta antes, a lo sumo sobra un blob o un permiso que nadie ve.
 end note
 
 @enduml

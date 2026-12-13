@@ -111,12 +111,29 @@ lo resuelve una base relacional. El contenido, en cambio, puede ser grande, se l
 por partes, así que se guarda en Blob Storage y la base solo guarda su metadata. Se usa Azure Blob Storage
 porque la infraestructura de la materia corre en Azure.
 
-Para crear un snippet primero se sube el contenido y después se inserta la fila: si algo falla en el medio,
-queda a lo sumo un archivo huérfano, nunca una fila sin contenido. Si falla la creación del permiso de owner,
-se borran la fila y el archivo.
+### Operaciones que tocan varios servicios
+Un snippet está repartido en tres lugares: los datos en la base, el código en Blob Storage y los permisos en
+Permission Service. No hay una transacción que los abarque, así que el diseño hace que **un solo paso decida
+todo**: guardar la fila en la base de Snippet Service, que sí es atómico. Cada operación sigue el mismo orden:
+
+1. **Preguntar:** permisos, validación y linteo. No guarda nada.
+2. **Preparar:** lo que va en otros servicios. Todavía no lo ve nadie.
+3. **Confirmar:** una transacción corta en la base.
+
+| Operación | Cómo se aplica | Si se corta antes de confirmar |
+|---|---|---|
+| Crear | Se suben el código y el permiso, y la fila se guarda última | El snippet no existe |
+| Editar | El código nuevo va en un blob nuevo; la fila pasa a apuntarlo junto con los datos y el linteo | Sigue la versión anterior completa |
+| Borrar | Primero se borra la fila (con sus tests); después, el permiso y el código | El snippet sigue completo |
+
+Nunca queda un snippet a medias. Lo peor que puede pasar es que sobre un blob o un permiso, que no ve nadie.
+
+Mientras se espera a otro servicio no se mantiene abierta una transacción: retendría una conexión a la base, y
+un servicio lento terminaría frenando a todos los usuarios. Por lo mismo, todas las llamadas tienen un tiempo
+máximo, y si se excede se responde `503`.
 
 ### Original y formateado
-Se guardan las dos versiones (`snippets/{id}/original` y `snippets/{id}/formatted`). El formateo automático
+Se guardan las dos versiones, cada una en su blob. El formateo automático
 (#12) solo escribe la formateada, así el usuario no pierde lo que subió y puede descargar cualquiera de las dos
 (#13).
 

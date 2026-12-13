@@ -35,8 +35,12 @@ else es OWNER
     else snippet válido
         runner --> snippet : 200 { valid: true }
 
-        snippet -> assets : reemplaza "snippets/{id}/original"
-        snippet -> sdb : UPDATE snippet (datos, lintStatus = PENDING,\nformatStatus = PENDING, revisiones + 1)
+        snippet -> assets : sube el código nuevo a "snippets/{contentId nuevo}"
+        snippet -> sdb : UPDATE snippet (contentId nuevo, datos,\nlintStatus = PENDING, formatStatus = PENDING, revisiones + 1)
+        note right of sdb
+          Hasta este UPDATE sigue vigente la versión anterior completa.
+        end note
+        snippet -> assets : borra "snippets/{contentId anterior}"
         snippet -> sdb : marca tests como PENDING
         snippet -> redis : XADD lint-requests.<lenguaje> { snippetId, revision, ... }
         snippet -> redis : XADD format-requests.<lenguaje> { snippetId, revision, ... }

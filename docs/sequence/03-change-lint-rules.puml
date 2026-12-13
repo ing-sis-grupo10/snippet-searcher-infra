@@ -25,7 +25,7 @@ ui --> user : reglas guardadas (re-linteo en curso)
 == Encolado (en segundo plano) ==
 
 loop por cada snippet del usuario
-    snippet -> assets : lee "snippets/{id}/original"
+    snippet -> assets : lee "snippets/{contentId}"
     snippet -> redis : XADD lint-requests.<lenguaje>\n{ snippetId, revision, content, version, rules }
 end
 
@@ -65,7 +65,7 @@ snippet -> redis : XACK lint-results
 note over user, redis
   Formateo (US #11, #12): mismo flujo con PUT /rules/format,
   format-requests.<lenguaje> / format-results y formatStatus. Al recibir el
-  resultado, Snippet Service guarda "snippets/{id}/formatted" en Blob Storage.
+  resultado, Snippet Service guarda "snippets/{formattedContentId}" en Blob Storage.
 end note
 
 @enduml
