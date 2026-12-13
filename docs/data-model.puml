@@ -52,10 +52,10 @@ package "Snippet DB (PostgreSQL)" {
         value : VARCHAR
     }
 
-    entity "parser_version" as parser {
+    entity "language_version" as parser {
         * language : VARCHAR <<PK>>
         --
-        * version : VARCHAR
+        * implementation_version : VARCHAR
         * updated_at : TIMESTAMP
     }
 }

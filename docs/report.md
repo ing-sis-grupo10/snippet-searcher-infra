@@ -6,8 +6,9 @@ Snippet Searcher es una plataforma web para guardar, compartir, validar, formate
 snippets de código. Por ahora el único lenguaje es PrintScript, pero la arquitectura está pensada para sumar
 otros lenguajes sin cambiar los servicios existentes.
 
-La plataforma se compone de una UI web, un proxy (nginx), tres servicios, dos bases de datos, un almacenamiento
-de archivos y un broker de mensajes. La autenticación se delega en Auth0.
+La plataforma se compone de una UI web, un proxy (nginx), Snippet Service, Permission Service, un servicio por
+cada lenguaje (hoy PrintScript Service), dos bases de datos, un almacenamiento de archivos y un broker de
+mensajes. La autenticación se delega en Auth0.
 
 | Documento | Contenido |
 |---|---|
@@ -25,8 +26,9 @@ de archivos y un broker de mensajes. La autenticación se delega en Auth0.
 | **nginx** | Único punto de entrada. Sirve la UI y reenvía `/api` a Snippet Service. |
 | **Snippet Service** | Servicio principal y único expuesto. Valida el JWT; administra snippets, tests y reglas por usuario; guarda el contenido en Blob Storage; coordina a los demás servicios y publica los trabajos asíncronos. |
 | **Permission Service** | Guarda quién tiene acceso a cada snippet (`OWNER` / `READ`) y busca usuarios en Auth0 para compartir. |
-| **PrintScript Service** | Sin estado. Expone el parser, linter, formatter e intérprete de la librería PrintScript, tanto por REST como consumiendo pedidos de Redis. |
-| **Snippet DB** (PostgreSQL) | Metadata de snippets, violaciones de lint, tests y sus resultados, reglas por usuario y versión del parser registrada. |
+| **Servicios de lenguaje** | Uno por lenguaje, sin estado y con el mismo contrato. Validan, lintean, formatean, ejecutan y testean código de su lenguaje, tanto por REST como consumiendo pedidos de Redis. Hoy hay uno: **PrintScript Service**, que usa la librería PrintScript. |
+| **language-core** (librería) | Contrato de los servicios de lenguaje para implementarlo en Java: controller, DTOs, errores, validación de reglas, `/info` y el kit de tests de contrato. |
+| **Snippet DB** (PostgreSQL) | Metadata de snippets, violaciones de lint, tests y sus resultados, reglas por usuario y versión registrada de cada lenguaje. |
 | **Permission DB** (PostgreSQL) | Permisos por snippet y usuario. |
 | **Azure Blob Storage** | Contenido de los snippets: versión original y formateada. |
 | **Redis Streams** | Cola de trabajos asíncronos (lint, formato, tests) y de sus resultados. |
@@ -38,23 +40,56 @@ de archivos y un broker de mensajes. La autenticación se delega en Auth0.
 |---|---|---|
 | UI → nginx → Snippet Service | REST síncrono | El usuario espera la respuesta. |
 | Snippet → Permission | REST síncrono | Cada operación necesita saber el rol antes de seguir. |
-| Snippet → PrintScript (`/validate`, `/test`, `/format` al descargar) | REST síncrono | El resultado se muestra en el momento: un snippet inválido no se guarda. |
-| Snippet → PrintScript (lint, formato, tests automáticos) | Redis Streams, asíncrono | Pueden ser muchos snippets; el usuario no debe esperar (#12, #15, #16). |
-| PrintScript → Snippet (resultados, versión del parser) | Redis Streams, asíncrono | Desacopla a los workers de Snippet Service. |
+| Snippet → servicio de lenguaje (`/validate`, `/test`, `/format` al descargar) | REST síncrono | El resultado se muestra en el momento: un snippet inválido no se guarda. |
+| Snippet → servicio de lenguaje (lint, formato, tests automáticos) | Redis Streams, asíncrono, un stream por lenguaje | Pueden ser muchos snippets; el usuario no debe esperar (#12, #15, #16). |
+| Servicio de lenguaje → Snippet (resultados, versión del lenguaje) | Redis Streams, asíncrono | Desacopla a los workers de Snippet Service. |
 
 ## Decisiones de diseño
 
 ### Servicios separados por responsabilidad
 Los permisos están en su propio servicio y base porque son un concepto transversal: hoy aplican a snippets y
 tests, y es lo que se va a extender si en el futuro se habilitan funcionalidades por rol. La ejecución del
-lenguaje está aislada en PrintScript Service para que un snippet que consume mucha CPU o falla no afecte al
-servicio que atiende al usuario, y para poder escalar los workers por separado.
+lenguaje está aislada en los servicios de lenguaje para que un snippet que consume mucha CPU o falla no afecte
+al servicio que atiende al usuario, y para poder escalar los workers por separado.
 
-### PrintScript Service sin estado y uno por lenguaje
+### Los lenguajes como eje de escalabilidad
+Es la parte del sistema que está pensada para crecer: la plataforma tiene que poder sumar muchos lenguajes, y
+cada uno con su propia carga. Por eso cada lenguaje es **un servicio propio que implementa un contrato común**
+(ver [contracts.md](contracts.md)), y Snippet Service no conoce ningún lenguaje en particular: tiene un mapa
+`lenguaje → URL` (`languages.<lenguaje>.url`) y les habla a todos igual.
+
+- **El contrato es HTTP**, no una interfaz de Java: cualquier lenguaje lo puede implementar, aunque su motor
+  no corra en la JVM.
+- **Para los servicios en Java, el contrato viene en una librería (`language-core`)** con el controller, los
+  DTOs, los errores, la validación de reglas y `/info`. Cada servicio de lenguaje es `language-core` más el
+  motor de su lenguaje; el contrato no se reescribe en cada uno.
+- **Un kit de tests de contrato** (incluido en `language-core`) garantiza que todos los servicios se comporten
+  igual: mismos códigos de error, posiciones desde 1, mismas reglas de validación. Es el mismo mecanismo que el
+  TCK de PrintScript.
+- **Cada lenguaje es su propio proceso**: se aísla, se escala y se despliega por separado, y consume sus
+  propios streams de pedidos (`lint-requests.<lenguaje>`, etc.).
+- **Agregar un lenguaje** es desplegar su servicio y sumar una línea a la configuración de Snippet Service.
+
+Alternativas descartadas:
+
+| Alternativa | Por qué no |
+|---|---|
+| Un único servicio con un motor por lenguaje adentro | Solo sirve para lenguajes con librería para la JVM. Un snippet que se cuelga o consume toda la memoria afecta a todos los lenguajes. Todo escala junto aunque la carga de cada lenguaje sea distinta. Con muchas librerías en un mismo proceso, las dependencias terminan chocando. |
+| Un servicio por lenguaje que copia el contrato | Cada servicio reescribe controller, DTOs y errores. Con muchos lenguajes el contrato se desalinea (un servicio devuelve 400 donde otro devuelve 422) y cada cambio de contrato se hace a mano en todos. |
+
+Costo de esta decisión: un despliegue por lenguaje (imágenes chicas y sin estado) y mantener versionada la
+librería `language-core` (semver, como la librería de PrintScript).
+
+### Servicios de lenguaje sin estado
 Toda la información necesaria (contenido, versión, reglas, inputs) viaja en el request o en el mensaje, y el
-servicio no guarda nada. Así se pueden levantar varias réplicas que compiten por los mismos mensajes. Para sumar
-un lenguaje se agrega otro servicio con la misma interfaz; Snippet Service elige a cuál llamar según el
-lenguaje del snippet.
+servicio no guarda nada. Así se pueden levantar varias réplicas que compiten por los mismos mensajes. Las
+reglas también las define cada lenguaje: su catálogo describe nombre, tipo y valor por defecto, así la UI y
+Snippet Service las muestran y guardan sin conocer el lenguaje.
+
+Los tests también los resuelve el servicio de lenguaje (`/test`): decidir si un test pasó puede depender del
+lenguaje (cómo se comparan números, tests que esperan un error), y así Snippet Service no necesita saber nada
+de cómo se ejecuta el código. `language-core` trae la comparación exacta de salidas como implementación por
+defecto.
 
 ### Procesamiento asíncrono con Redis Streams
 Cambiar una regla puede implicar reprocesar todos los snippets de un usuario. Por eso `PUT /rules/*` responde
@@ -87,8 +122,9 @@ Se guardan las dos versiones (`snippets/{id}/original` y `snippets/{id}/formatte
 
 ### Autenticación y autorización
 Auth0 maneja el login. Solo Snippet Service valida el JWT, porque es el único servicio expuesto por nginx;
-Permission y PrintScript solo son accesibles desde la red interna y reciben el `userId` desde Snippet Service.
-Esto evita propagar el token a los mensajes de Redis.
+Permission Service y los servicios de lenguaje solo son accesibles desde la red interna. Permission Service
+recibe el `userId` desde Snippet Service; los servicios de lenguaje no reciben datos del usuario. Esto evita
+propagar el token a los mensajes de Redis.
 
 La autorización es por snippet: `OWNER` puede editar, borrar, compartir y administrar tests; `READ` puede ver,
 descargar y correr tests.
@@ -97,10 +133,11 @@ descargar y correr tests.
 Las reglas de lint y formato se configuran por usuario y se aplican a los snippets de los que es owner. La
 validez que ve un usuario con quien se compartió un snippet es la calculada con las reglas del owner.
 
-### Nueva versión del parser (#17)
-Al arrancar, PrintScript Service publica la versión del parser que usa. Snippet Service la compara con la
-última registrada y, si cambió, encola el re-linteo de todos los snippets de ese lenguaje. PrintScript Service
-sigue sin estado: solo informa su versión, y reiniciar o escalar el servicio no dispara reprocesamientos.
+### Nueva versión de un lenguaje (#17)
+Al arrancar, cada servicio de lenguaje publica la versión de su motor (`implementationVersion`; en PrintScript,
+la versión de la librería). Snippet Service la compara con la última registrada para ese lenguaje y, si cambió,
+encola el re-linteo de todos los snippets de ese lenguaje. El servicio sigue sin estado: solo informa su
+versión, y reiniciar o escalar el servicio no dispara reprocesamientos.
 
 ## Pendientes para próximas iteraciones
 - **Ejecución en vivo (#9, #10):** hoy correr un test es una llamada REST que devuelve todos los outputs al

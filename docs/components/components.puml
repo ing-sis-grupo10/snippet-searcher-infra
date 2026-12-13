@@ -18,7 +18,11 @@ package "Snippet Searcher" {
         component "Permission Service" as perm
         database "Permission DB\n(PostgreSQL)" as pdb
 
-        component "PrintScript Service" as runner
+        package "Servicios de lenguaje" {
+            component "PrintScript Service" as runner
+            component "Otro lenguaje\n(futuro)" as other #line.dashed
+        }
+        artifact "language-core (librería)\ncontrato + kit de tests" as core
         artifact "PrintScript (librería)" as pslib
 
         queue "Redis Streams" as redis
@@ -35,32 +39,36 @@ nginx --> snippet : REST (/api)
 snippet --> sdb : JDBC
 snippet --> assets : lee/escribe contenido\n(original y formateado)
 snippet --> perm : REST (permisos, usuarios)
-snippet --> runner : REST (validar, formatear, correr tests)
-snippet --> redis : publica pedidos\n(lint, format, test)
+snippet --> runner : REST (validar, formatear, correr tests)\nsegún languages.<lenguaje>.url
+snippet --> redis : publica pedidos\n(<operación>-requests.<lenguaje>)
 
 ' Procesamiento asincrónico
-redis ..> runner : consume pedidos
-runner ..> redis : publica resultados\ny versión del parser
-redis ..> snippet : consume resultados\ny versión del parser
+redis ..> runner : consume los pedidos\nde su lenguaje
+runner ..> redis : publica resultados\ny versión del lenguaje
+redis ..> snippet : consume resultados\ny versión del lenguaje
 
 ' Permission Service
 perm --> pdb : JDBC
 perm --> auth0 : Management API (usuarios)
 
-' PrintScript Service
+' Servicios de lenguaje
+runner ..> core : implementa el contrato
 runner ..> pslib : usa
+other ..> core : implementa el contrato
 
 note right of nginx
   Solo expone Snippet Service.
   Snippet Service valida el JWT de Auth0;
-  Permission y PrintScript solo son
-  accesibles desde la red interna.
+  Permission y los servicios de lenguaje
+  solo son accesibles desde la red interna.
 end note
 
 note bottom of runner
-  Sin estado. Un servicio por lenguaje:
-  un lenguaje nuevo es otro servicio
-  con la misma interfaz y sus propios streams.
+  Sin estado. Un servicio por lenguaje,
+  todos con el mismo contrato HTTP y sus
+  propios streams de pedidos. Un lenguaje
+  nuevo es otro servicio y una línea en
+  languages.<lenguaje>.url.
 end note
 
 @enduml
