@@ -166,7 +166,8 @@ siguientes, y el usuario no podría crear ni editar snippets.
 ### Nueva versión de un lenguaje (#17)
 Al arrancar, cada servicio de lenguaje publica la versión de su motor (`implementationVersion`; en PrintScript,
 la versión de la librería). Snippet Service la compara con la última registrada para ese lenguaje y, si cambió,
-encola el re-linteo de todos los snippets de ese lenguaje. El servicio sigue sin estado: solo informa su
+encola el re-linteo de todos los snippets de ese lenguaje. Antes espera 2 minutos sin avisos nuevos: en un deploy
+las réplicas se reemplazan de a una, y las viejas responderían con el motor anterior. El servicio sigue sin estado: solo informa su
 versión, y reiniciar o escalar el servicio no dispara reprocesamientos.
 
 ## Pendientes para próximas iteraciones

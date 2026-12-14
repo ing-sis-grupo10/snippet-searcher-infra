@@ -366,4 +366,5 @@ o el snippet: un resultado viejo se descarta, venga de la cola o de alguien que 
 
 **Re-validación por nueva versión del lenguaje (#17):** al arrancar, cada servicio de lenguaje publica su
 `implementationVersion` en `language-versions`. Snippet Service la compara con la última registrada para ese
-lenguaje; si cambió, publica un `lint-requests.<lenguaje>` por cada snippet de ese lenguaje.
+lenguaje; si cambió, publica un `lint-requests.<lenguaje>` por cada snippet de ese lenguaje. Antes espera 2 minutos
+sin avisos nuevos, para que no queden réplicas con la versión anterior tomando trabajos de la misma cola.
