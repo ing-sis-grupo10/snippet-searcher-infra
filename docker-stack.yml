@@ -63,7 +63,12 @@ services:
       ASSET_SERVICE_URL: http://asset-service:8080/v1/asset
       SPRING_DATA_REDIS_HOST: redis
     healthcheck: *java-health
-    deploy: *sin-corte
+    deploy:
+      <<: *sin-corte
+      replicas: 2
+      resources:
+        limits:
+          memory: 768M
     networks:
       - snippet-net
 
@@ -78,7 +83,11 @@ services:
       AUTH0_MGMT_CLIENT_SECRET: ${AUTH0_MGMT_CLIENT_SECRET}
       JAVA_TOOL_OPTIONS: -Xmx512m
     healthcheck: *java-health
-    deploy: *sin-corte
+    deploy:
+      <<: *sin-corte
+      resources:
+        limits:
+          memory: 768M
     networks:
       - snippet-net
 
@@ -88,7 +97,12 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       JAVA_TOOL_OPTIONS: -Xmx512m
     healthcheck: *java-health
-    deploy: *sin-corte
+    deploy:
+      <<: *sin-corte
+      replicas: 2
+      resources:
+        limits:
+          memory: 768M
     networks:
       - snippet-net
 
@@ -101,6 +115,10 @@ services:
     volumes:
       - snippet-db-data:/var/lib/postgresql/data
     healthcheck: *postgres-health
+    deploy:
+      resources:
+        limits:
+          memory: 384M
     networks:
       - snippet-net
 
@@ -113,6 +131,10 @@ services:
     volumes:
       - permission-db-data:/var/lib/postgresql/data
     healthcheck: *postgres-health
+    deploy:
+      resources:
+        limits:
+          memory: 384M
     networks:
       - snippet-net
 
@@ -121,6 +143,10 @@ services:
     command: azurite-blob --blobHost 0.0.0.0 --blobPort 10000
     volumes:
       - azurite-data:/data
+    deploy:
+      resources:
+        limits:
+          memory: 256M
     networks:
       - snippet-net
 
@@ -130,6 +156,10 @@ services:
       AZURE_HOST: http://azurite
       AZURE_STORAGE_CONNECTION_STRING: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
       NEW_RELIC_AGENT_ENABLED: "false"
+    deploy:
+      resources:
+        limits:
+          memory: 768M
     networks:
       - snippet-net
 
@@ -144,6 +174,10 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 128M
     networks:
       - snippet-net
 
