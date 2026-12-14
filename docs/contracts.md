@@ -152,10 +152,17 @@ Snippet Service corre el test con `POST /test` del servicio del lenguaje del sni
 
 | Método | Ruta | Descripción | US |
 |---|---|---|---|
-| GET | `/rules/lint` | Reglas de lint del usuario (catálogo + config) | #14 |
-| PUT | `/rules/lint` | Cambiar reglas → dispara re-linteo async | #14, #15 |
-| GET | `/rules/format` | Reglas de formato del usuario | #11 |
-| PUT | `/rules/format` | Cambiar reglas → dispara re-formateo async | #11, #12 |
+| GET | `/rules/lint?language=` | Reglas de lint del usuario (catálogo + config) | #14 |
+| PUT | `/rules/lint?language=` | Cambiar reglas → dispara re-linteo async | #14, #15 |
+| GET | `/rules/format?language=` | Reglas de formato del usuario | #11 |
+| PUT | `/rules/format?language=` | Cambiar reglas → dispara re-formateo async | #11, #12 |
+
+`language` es obligatorio: cada lenguaje tiene sus propias reglas.
+
+`GET` devuelve el catálogo de la `defaultVersion` del lenguaje, con el mismo formato que `GET /rules/*` de los
+servicios de lenguaje (tipo, opciones y descripción), y `enabled` y `value` como los dejó el usuario.
+
+`PUT` recibe las reglas elegidas y reemplaza a las anteriores. Las que no vienen quedan con el valor del catálogo:
 
 ```json
 [
@@ -164,10 +171,15 @@ Snippet Service corre el test con `POST /test` del servicio del lenguaje del sni
 ]
 ```
 
-`PUT` responde `202 Accepted`: los cambios se guardan y el reprocesamiento continúa en segundo plano.
+Responde `400` si el lenguaje rechaza alguna regla: no se guarda nada. Si no, responde `202 Accepted`: los
+cambios se guardan y el reprocesamiento continúa en segundo plano.
 Las reglas son por usuario y se aplican a los snippets de los que es owner.
 Los nombres, tipos y valores por defecto de las reglas los define cada lenguaje (ver "Servicios de lenguaje").
-Snippet Service los guarda y los reenvía sin interpretarlos.
+Snippet Service los guarda y los reenvía sin interpretarlos. Para saber si son válidas se las manda al lenguaje
+con un programa vacío, que las controla antes que el código.
+
+Una versión anterior del lenguaje puede tener menos reglas. Al procesar un snippet, Snippet Service solo envía
+las que existen en la versión de ese snippet.
 
 ### Ejecución interactiva (más adelante)
 

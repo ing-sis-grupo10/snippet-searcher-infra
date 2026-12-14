@@ -150,6 +150,12 @@ descargar y correr tests.
 Las reglas de lint y formato se configuran por usuario y se aplican a los snippets de los que es owner. La
 validez que ve un usuario con quien se compartió un snippet es la calculada con las reglas del owner.
 
+Se guardan por lenguaje, porque cada uno tiene las suyas, y en una sola fila con la lista completa: siempre se
+leen y se reemplazan todas juntas, así que no hay estados a medias.
+
+Antes de guardarlas las controla el lenguaje. Una regla inválida guardada haría fallar todos los linteos
+siguientes, y el usuario no podría crear ni editar snippets.
+
 ### Nueva versión de un lenguaje (#17)
 Al arrancar, cada servicio de lenguaje publica la versión de su motor (`implementationVersion`; en PrintScript,
 la versión de la librería). Snippet Service la compara con la última registrada para ese lenguaje y, si cambió,
