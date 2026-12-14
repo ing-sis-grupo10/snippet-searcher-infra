@@ -27,6 +27,9 @@ alt snippet inválido
     ui --> user : muestra regla incumplida, línea y columna
 else snippet válido
     runner --> snippet : 200 { valid: true }
+    snippet -> sdb : obtiene las reglas de lint del usuario
+    snippet -> runner : POST /lint { content, version, rules }
+    runner --> snippet : 200 { violations }
 
     note over snippet : Preparar: todavía nadie lo ve
     snippet -> snippet : genera id y contentId (UUID)
@@ -43,17 +46,17 @@ else snippet válido
         perm --> snippet : 201
 
         note over snippet : Confirmar: recién acá existe el snippet
-        snippet -> sdb : INSERT snippet (contentId, lintStatus = PENDING, formatStatus = PENDING)
-
-        snippet -> sdb : obtiene reglas de lint y formato del usuario
-        snippet -> redis : XADD lint-requests.<lenguaje> { snippetId, revision, content, version, rules }
-        snippet -> redis : XADD format-requests.<lenguaje> { snippetId, revision, content, version, rules }
+        snippet -> sdb : INSERT snippet (contentId, lintStatus = VALID | INVALID,\nviolaciones, formatStatus = PENDING)
 
         snippet --> nginx : 201 { snippet }
         nginx --> ui : 201 { snippet }
-        ui --> user : muestra el snippet creado (lint pendiente)
+        ui --> user : muestra el snippet creado, con su linteo
     end
 end
+
+== Formateo (en segundo plano, como en el diagrama 03) ==
+
+snippet -> redis : XADD format-requests.<lenguaje> { snippetId, revision, content, version, rules }
 
 note over snippet, sdb
   La fila se guarda última: si existe, el snippet está completo.

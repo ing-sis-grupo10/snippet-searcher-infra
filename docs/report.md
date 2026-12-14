@@ -102,6 +102,9 @@ reciben el mismo mensaje, así que repetirían el trabajo. Tampoco se usa la lib
 confirma cada mensaje al recibirlo, y acá se necesita confirmar recién al terminar.
 
 ### Tolerancia a fallos (#12, #15)
+- La lista de lo que falta hacer es la base, no la cola. Las reglas nuevas y los snippets en `PENDING` se guardan en
+  una misma transacción, y un proceso los envía después. Si Redis está caído, la regla se guarda igual y los
+  trabajos salen cuando vuelve.
 - El `ACK` se hace recién después de procesar: si un worker se cae, el mensaje no se pierde y otro lo retoma
   (`XCLAIM`). Así el proceso continúa desde donde falló.
 - Si un mismo mensaje se entregó más de 3 veces, se asume que el snippet hace fallar al worker: se marca

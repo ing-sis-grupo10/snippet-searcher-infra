@@ -18,13 +18,15 @@ package "Snippet DB (PostgreSQL)" {
         * lint_revision : INT
         * format_status : VARCHAR
         * format_revision : INT
+        lint_sent_at : TIMESTAMP
+        format_sent_at : TIMESTAMP
         * created_at : TIMESTAMP
         * updated_at : TIMESTAMP
     }
 
     entity "lint_violation" as violation {
         * snippet_id : UUID <<FK>>
-        * rule : VARCHAR
+        rule : VARCHAR
         * line : INT
         * column : INT
         * message : VARCHAR
@@ -90,6 +92,8 @@ note left of snippet
   lint_revision / format_revision: se incrementan
   en cada pedido;
   los resultados con revisión vieja se descartan
+  lint_sent_at / format_sent_at: cuándo se mandó a la
+  cola; vacío = falta mandarlo
 end note
 
 note bottom of test
