@@ -82,7 +82,8 @@ Respuesta `201 Created`: el snippet creado. Respuesta `422`: lista de errores (v
   "description": "Imprime un saludo",
   "language": "printscript",
   "version": "1.1",
-  "owner": { "id": "auth0|abc", "name": "Martina" },
+  "ownerId": "auth0|abc",
+  "ownerName": "Martina",
   "content": "println(\"Hola\");",
   "lintStatus": "INVALID",
   "formatStatus": "DONE",
@@ -95,13 +96,16 @@ Respuesta `201 Created`: el snippet creado. Respuesta `422`: lista de errores (v
 `rule` es `null` si es un error de sintaxis: pasa cuando una versión nueva del lenguaje deja de aceptar un snippet
 que ya estaba guardado.
 
+`ownerName` también viene en el listado. Es `null` si Auth0 o Permission Service no responden: el snippet se
+muestra igual.
+
 `lintStatus`: `PENDING` (en proceso), `VALID`, `INVALID`, `FAILED` (no se pudo procesar).
 La validez se calcula con las reglas de lint del **owner** del snippet.
 
 `formatStatus`: `PENDING`, `DONE`, `FAILED`.
 
 **GET `/snippets/{id}/download`** — devuelve el archivo como `text/plain` con
-`Content-Disposition: attachment`. Con `formatted=true` devuelve la versión formateada; si todavía no está
+`Content-Disposition: attachment`. El archivo se llama como el snippet, con la extensión de su lenguaje. Con `formatted=true` devuelve la versión formateada; si todavía no está
 lista (`formatStatus` distinto de `DONE`), Snippet Service la formatea en el momento con `POST /format` del servicio de su lenguaje.
 
 Contenido en Azure Blob Storage, contenedor `snippets`:
@@ -121,7 +125,7 @@ el vigente.
 | GET | `/languages` | Lenguajes y versiones que se pueden elegir | #1, #3 |
 
 ```json
-[{ "language": "printscript", "versions": ["1.0", "1.1"], "defaultVersion": "1.1" }]
+[{ "language": "printscript", "versions": ["1.0", "1.1"], "defaultVersion": "1.1", "extension": "ps" }]
 ```
 
 Se arma con el `/info` de cada servicio de lenguaje. Si uno no responde, no aparece en la lista.
@@ -202,7 +206,11 @@ nginx debe reenviar los headers `Upgrade` y `Connection` para esta ruta.
 | GET | `/permissions/check?userId=&snippetId=` | Rol del usuario sobre el snippet; `404` si no tiene |
 | GET | `/permissions/snippets?userId=&relation=` | IDs de snippets accesibles |
 | DELETE | `/permissions/snippets/{snippetId}` | Borrar permisos de un snippet |
-| GET | `/users?search=` | Buscar usuarios en Auth0 (Management API) |
+| GET | `/users?search=` | Buscar usuarios en Auth0 (Management API): `[{ id, name, email }]` |
+| GET | `/users?ids=a,b` | Los datos de esos usuarios, con el mismo formato. Los que no existen no vienen |
+
+Los datos de los usuarios se recuerdan una hora en memoria: se piden en cada listado y Auth0 limita la cantidad de
+pedidos por segundo.
 
 ---
 
