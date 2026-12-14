@@ -54,7 +54,7 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://snippet-db:5432/${SNIPPET_DB_NAME}
       SPRING_DATASOURCE_USERNAME: ${SNIPPET_DB_USER}
-      SPRING_DATASOURCE_PASSWORD: ${SNIPPET_DB_PASSWORD}
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
       JAVA_TOOL_OPTIONS: -Xmx512m
       AUTH0_DOMAIN: ${AUTH0_DOMAIN}
       AUTH0_AUDIENCE: ${AUTH0_AUDIENCE}
@@ -69,6 +69,9 @@ services:
       resources:
         limits:
           memory: 768M
+    secrets:
+      - source: snippet_db_password
+        target: spring.datasource.password
     networks:
       - snippet-net
 
@@ -77,10 +80,9 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://permission-db:5432/${PERMISSION_DB_NAME}
       SPRING_DATASOURCE_USERNAME: ${PERMISSION_DB_USER}
-      SPRING_DATASOURCE_PASSWORD: ${PERMISSION_DB_PASSWORD}
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
       AUTH0_DOMAIN: ${AUTH0_DOMAIN}
       AUTH0_MGMT_CLIENT_ID: ${AUTH0_MGMT_CLIENT_ID}
-      AUTH0_MGMT_CLIENT_SECRET: ${AUTH0_MGMT_CLIENT_SECRET}
       JAVA_TOOL_OPTIONS: -Xmx512m
     healthcheck: *java-health
     deploy:
@@ -88,6 +90,11 @@ services:
       resources:
         limits:
           memory: 768M
+    secrets:
+      - source: permission_db_password
+        target: spring.datasource.password
+      - source: auth0_mgmt_client_secret
+        target: AUTH0_MGMT_CLIENT_SECRET
     networks:
       - snippet-net
 
@@ -110,7 +117,7 @@ services:
     image: postgres:16
     environment:
       POSTGRES_USER: ${SNIPPET_DB_USER}
-      POSTGRES_PASSWORD: ${SNIPPET_DB_PASSWORD}
+      POSTGRES_PASSWORD_FILE: /run/secrets/snippet_db_password
       POSTGRES_DB: ${SNIPPET_DB_NAME}
     volumes:
       - snippet-db-data:/var/lib/postgresql/data
@@ -119,6 +126,8 @@ services:
       resources:
         limits:
           memory: 384M
+    secrets:
+      - snippet_db_password
     networks:
       - snippet-net
 
@@ -126,7 +135,7 @@ services:
     image: postgres:16
     environment:
       POSTGRES_USER: ${PERMISSION_DB_USER}
-      POSTGRES_PASSWORD: ${PERMISSION_DB_PASSWORD}
+      POSTGRES_PASSWORD_FILE: /run/secrets/permission_db_password
       POSTGRES_DB: ${PERMISSION_DB_NAME}
     volumes:
       - permission-db-data:/var/lib/postgresql/data
@@ -135,6 +144,8 @@ services:
       resources:
         limits:
           memory: 384M
+    secrets:
+      - permission_db_password
     networks:
       - snippet-net
 
@@ -190,4 +201,13 @@ volumes:
   permission-db-data:
   azurite-data:
   redis-data:
+
+# Se crean a mano en cada VM: no están en el repositorio.
+secrets:
+  snippet_db_password:
+    external: true
+  permission_db_password:
+    external: true
+  auth0_mgmt_client_secret:
+    external: true
 
