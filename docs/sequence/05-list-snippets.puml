@@ -9,6 +9,7 @@ participant "Snippet Service" as snippet
 participant "Permission Service" as perm
 database "Permission DB" as pdb
 database "Snippet DB" as sdb
+participant "Auth0\nManagement API" as auth0
 
 user -> ui : elige relación, filtros y orden
 ui -> nginx : GET /api/snippets?relation=shared&name=hol&valid=true\n&sort=name,asc&page=0&size=20 (JWT)
@@ -22,6 +23,11 @@ perm --> snippet : [snippetIds]
 
 snippet -> sdb : SELECT ... WHERE id IN (snippetIds)\nAND name ILIKE '%hol%' AND lint_status = 'VALID'\nORDER BY name ASC LIMIT 20 OFFSET 0
 sdb --> snippet : página de snippets + total
+
+snippet -> perm : GET /users?ids={owners de la página}
+perm -> auth0 : GET /api/v2/users?q=user_id:(...)\n(solo los que no tiene en memoria)
+auth0 --> perm : usuarios
+perm --> snippet : [{ id, name, email }]
 
 snippet --> nginx : 200 { content: [...], page, size, total }
 nginx --> ui : 200
