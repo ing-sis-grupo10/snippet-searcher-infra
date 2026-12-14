@@ -43,8 +43,8 @@ else es OWNER
     snippet -> perm : POST /permissions { userId, snippetId, READ }
     perm -> pdb : INSERT permission\n(si ya existe, no hace nada)
     perm --> snippet : 201
-    snippet --> nginx : 204
-    nginx --> ui : 204
+    snippet --> nginx : 200 { snippet }
+    nginx --> ui : 200 { snippet }
     ui --> user : snippet compartido
 end
 

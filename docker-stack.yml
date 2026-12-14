@@ -1,3 +1,23 @@
+# liveness y no /actuator/health: ese da error si falla Redis, y sin Redis los servicios siguen atendiendo.
+x-java-health: &java-health
+  test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health/liveness"]
+  interval: 10s
+  timeout: 3s
+  retries: 6
+  start_period: 60s
+
+x-postgres-health: &postgres-health
+  test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+  interval: 5s
+  timeout: 3s
+  retries: 20
+
+# La copia nueva arranca antes de apagar la vieja. Si no llega a estar sana, se vuelve a la anterior.
+x-sin-corte: &sin-corte
+  update_config:
+    order: start-first
+    failure_action: rollback
+
 services:
   nginx:
     image: nginx:1.27-alpine
@@ -18,13 +38,40 @@ services:
       - ./certbot/conf:/etc/letsencrypt
       - ./certbot/www:/var/www/certbot
 
+  printscript-ui:
+    image: ghcr.io/ing-sis-grupo10/printscript-ui:${IMAGE_TAG}
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/" ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    deploy: *sin-corte
+    networks:
+      - snippet-net
+
   snippet-service:
     image: ghcr.io/ing-sis-grupo10/snippet-service:${IMAGE_TAG}
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://snippet-db:5432/${SNIPPET_DB_NAME}
       SPRING_DATASOURCE_USERNAME: ${SNIPPET_DB_USER}
-      SPRING_DATASOURCE_PASSWORD: ${SNIPPET_DB_PASSWORD}
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
       JAVA_TOOL_OPTIONS: -Xmx512m
+      AUTH0_DOMAIN: ${AUTH0_DOMAIN}
+      AUTH0_AUDIENCE: ${AUTH0_AUDIENCE}
+      PERMISSION_SERVICE_URL: http://permission-service:8080
+      PRINTSCRIPT_SERVICE_URL: http://printscript-service:8080
+      ASSET_SERVICE_URL: http://asset-service:8080/v1/asset
+      SPRING_DATA_REDIS_HOST: redis
+    healthcheck: *java-health
+    deploy:
+      <<: *sin-corte
+      replicas: 2
+      resources:
+        limits:
+          memory: 768M
+    secrets:
+      - source: snippet_db_password
+        target: spring.datasource.password
     networks:
       - snippet-net
 
@@ -33,15 +80,36 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://permission-db:5432/${PERMISSION_DB_NAME}
       SPRING_DATASOURCE_USERNAME: ${PERMISSION_DB_USER}
-      SPRING_DATASOURCE_PASSWORD: ${PERMISSION_DB_PASSWORD}
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      AUTH0_DOMAIN: ${AUTH0_DOMAIN}
+      AUTH0_MGMT_CLIENT_ID: ${AUTH0_MGMT_CLIENT_ID}
       JAVA_TOOL_OPTIONS: -Xmx512m
+    healthcheck: *java-health
+    deploy:
+      <<: *sin-corte
+      resources:
+        limits:
+          memory: 768M
+    secrets:
+      - source: permission_db_password
+        target: spring.datasource.password
+      - source: auth0_mgmt_client_secret
+        target: AUTH0_MGMT_CLIENT_SECRET
     networks:
       - snippet-net
 
   printscript-service:
     image: ghcr.io/ing-sis-grupo10/printscript-service:${IMAGE_TAG}
     environment:
+      SPRING_DATA_REDIS_HOST: redis
       JAVA_TOOL_OPTIONS: -Xmx512m
+    healthcheck: *java-health
+    deploy:
+      <<: *sin-corte
+      replicas: 2
+      resources:
+        limits:
+          memory: 768M
     networks:
       - snippet-net
 
@@ -49,10 +117,17 @@ services:
     image: postgres:16
     environment:
       POSTGRES_USER: ${SNIPPET_DB_USER}
-      POSTGRES_PASSWORD: ${SNIPPET_DB_PASSWORD}
+      POSTGRES_PASSWORD_FILE: /run/secrets/snippet_db_password
       POSTGRES_DB: ${SNIPPET_DB_NAME}
     volumes:
       - snippet-db-data:/var/lib/postgresql/data
+    healthcheck: *postgres-health
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+    secrets:
+      - snippet_db_password
     networks:
       - snippet-net
 
@@ -60,15 +135,60 @@ services:
     image: postgres:16
     environment:
       POSTGRES_USER: ${PERMISSION_DB_USER}
-      POSTGRES_PASSWORD: ${PERMISSION_DB_PASSWORD}
+      POSTGRES_PASSWORD_FILE: /run/secrets/permission_db_password
       POSTGRES_DB: ${PERMISSION_DB_NAME}
     volumes:
       - permission-db-data:/var/lib/postgresql/data
+    healthcheck: *postgres-health
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+    secrets:
+      - permission_db_password
+    networks:
+      - snippet-net
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite
+    command: azurite-blob --blobHost 0.0.0.0 --blobPort 10000
+    volumes:
+      - azurite-data:/data
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    networks:
+      - snippet-net
+
+  asset-service:
+    image: ghcr.io/austral-ingsis/snippet-asset-service:latest
+    environment:
+      AZURE_HOST: http://azurite
+      AZURE_STORAGE_CONNECTION_STRING: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
+      NEW_RELIC_AGENT_ENABLED: "false"
+    deploy:
+      resources:
+        limits:
+          memory: 768M
     networks:
       - snippet-net
 
   redis:
     image: redis:7-alpine
+    # Guarda en disco los trabajos en cola: si Redis se reinicia, no se pierden.
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 128M
     networks:
       - snippet-net
 
@@ -79,4 +199,15 @@ networks:
 volumes:
   snippet-db-data:
   permission-db-data:
+  azurite-data:
+  redis-data:
+
+# Se crean a mano en cada VM: no están en el repositorio.
+secrets:
+  snippet_db_password:
+    external: true
+  permission_db_password:
+    external: true
+  auth0_mgmt_client_secret:
+    external: true
 

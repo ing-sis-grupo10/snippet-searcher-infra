@@ -7,7 +7,7 @@ participant "UI" as ui
 participant "nginx" as nginx
 participant "Snippet Service" as snippet
 participant "Permission Service" as perm
-participant "PrintScript Service" as runner
+participant "Servicio de lenguaje\n(PrintScript)" as runner
 participant "Azure Blob Storage" as assets
 database "Snippet DB" as sdb
 queue "Redis Streams" as redis
@@ -34,13 +34,18 @@ else es OWNER
         ui --> user : muestra regla incumplida, línea y columna
     else snippet válido
         runner --> snippet : 200 { valid: true }
+        snippet -> runner : POST /lint { content, version, rules }
+        runner --> snippet : 200 { violations }
 
-        snippet -> assets : reemplaza "snippets/{id}/original"
-        snippet -> sdb : UPDATE snippet (datos, lintStatus = PENDING,\nformatStatus = PENDING, revisiones + 1)
-        snippet -> sdb : marca tests como PENDING
-        snippet -> redis : XADD lint-requests { snippetId, revision, ... }
-        snippet -> redis : XADD format-requests { snippetId, revision, ... }
-        snippet -> redis : XADD test-requests (uno por test)\n{ snippetId, testId, content, version, inputs, expectedOutputs }
+        snippet -> assets : sube el código nuevo a "snippets/{contentId nuevo}"
+        group una sola transacción
+        snippet -> sdb : UPDATE snippet (contentId nuevo, datos,\nlintStatus = VALID | INVALID, violaciones,\nformatStatus = PENDING, revisiones + 1)
+        snippet -> sdb : todos sus tests: last_status = PENDING,\nrun_revision + 1
+        end
+        note right of sdb
+          Hasta confirmar sigue vigente la versión anterior completa.
+        end note
+        snippet -> assets : borra "snippets/{contentId anterior}"
 
         snippet --> nginx : 200 { snippet }
         nginx --> ui : 200 { snippet }
@@ -48,20 +53,23 @@ else es OWNER
     end
 end
 
-== Procesamiento asincrónico de los tests (no bloquea el update) ==
+== Formato y tests en segundo plano (no bloquean el update) ==
+
+snippet -> redis : XADD format-requests.<lenguaje> { snippetId, revision, ... }
+snippet -> redis : XADD test-requests.<lenguaje> (uno por test)\n{ snippetId, testId, revision, content, version, inputs, expectedOutputs }
 
 loop por cada test pendiente
-    redis -> runner : XREADGROUP test-requests
-    runner -> runner : ejecuta con los inputs y compara outputs
-    runner -> redis : XADD test-results { snippetId, testId, passed, outputs, error }
-    runner -> redis : XACK test-requests
+    redis -> runner : XREADGROUP test-requests.<lenguaje>
+    runner -> runner : ejecuta con los inputs y decide si pasó
+    runner -> redis : XADD test-results { language, snippetId, testId, revision, passed, outputs, error }
+    runner -> redis : XACK test-requests.<lenguaje>
     redis -> snippet : XREADGROUP test-results
-    snippet -> sdb : guarda last_status, last_outputs, last_run_at
+    snippet -> sdb : si la revisión es la actual, guarda\nlast_status, last_outputs, last_error, last_run_at
     snippet -> redis : XACK test-results
 end
 
 note over runner, redis
-  Lint y formato se procesan igual que en el diagrama 03.
+  El formato se procesa igual que en el diagrama 03.
 end note
 
 @enduml

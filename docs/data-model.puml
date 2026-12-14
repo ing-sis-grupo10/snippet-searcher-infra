@@ -7,6 +7,8 @@ package "Snippet DB (PostgreSQL)" {
     entity "snippet" as snippet {
         * id : UUID <<PK>>
         --
+        * content_id : UUID
+        formatted_content_id : UUID
         * owner_id : VARCHAR
         * name : VARCHAR
         description : TEXT
@@ -16,15 +18,15 @@ package "Snippet DB (PostgreSQL)" {
         * lint_revision : INT
         * format_status : VARCHAR
         * format_revision : INT
+        lint_sent_at : TIMESTAMP
+        format_sent_at : TIMESTAMP
         * created_at : TIMESTAMP
         * updated_at : TIMESTAMP
     }
 
     entity "lint_violation" as violation {
-        * id : UUID <<PK>>
-        --
         * snippet_id : UUID <<FK>>
-        * rule : VARCHAR
+        rule : VARCHAR
         * line : INT
         * column : INT
         * message : VARCHAR
@@ -41,22 +43,24 @@ package "Snippet DB (PostgreSQL)" {
         last_outputs : JSONB
         last_error : TEXT
         last_run_at : TIMESTAMP
+        * run_revision : INT
+        sent_at : TIMESTAMP
     }
 
-    entity "user_rule" as rule {
+    entity "user_rules" as rule {
         * user_id : VARCHAR <<PK>>
-        * type : VARCHAR <<PK>>
-        * name : VARCHAR <<PK>>
+        * language : VARCHAR <<PK>>
+        * kind : VARCHAR <<PK>>
         --
-        * enabled : BOOLEAN
-        value : VARCHAR
+        * rules : JSONB
     }
 
-    entity "parser_version" as parser {
+    entity "language_version" as parser {
         * language : VARCHAR <<PK>>
         --
-        * version : VARCHAR
-        * updated_at : TIMESTAMP
+        * implementation_version : VARCHAR
+        * announced_at : TIMESTAMP
+        * revalidated : BOOLEAN
     }
 }
 
@@ -75,8 +79,8 @@ package "Permission DB (PostgreSQL)" {
 
 package "Azure Blob Storage" {
     entity "contenedor snippets" as blob {
-        snippets/{id}/original
-        snippets/{id}/formatted
+        snippets/{content_id}
+        snippets/{formatted_content_id}
     }
 }
 
@@ -91,6 +95,8 @@ note left of snippet
   lint_revision / format_revision: se incrementan
   en cada pedido;
   los resultados con revisión vieja se descartan
+  lint_sent_at / format_sent_at: cuándo se mandó a la
+  cola; vacío = falta mandarlo
 end note
 
 note bottom of test
@@ -98,7 +104,9 @@ note bottom of test
 end note
 
 note top of rule
-  type: LINT | FORMAT
+  kind: LINT | FORMAT
+  rules: [{ name, enabled, value }], las que
+  eligió el usuario
   owner_id / user_id: "sub" del JWT de Auth0
 end note
 
