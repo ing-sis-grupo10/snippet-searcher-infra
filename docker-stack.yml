@@ -1,3 +1,23 @@
+# liveness y no /actuator/health: ese da error si falla Redis, y sin Redis los servicios siguen atendiendo.
+x-java-health: &java-health
+  test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health/liveness"]
+  interval: 10s
+  timeout: 3s
+  retries: 6
+  start_period: 60s
+
+x-postgres-health: &postgres-health
+  test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+  interval: 5s
+  timeout: 3s
+  retries: 20
+
+# La copia nueva arranca antes de apagar la vieja. Si no llega a estar sana, se vuelve a la anterior.
+x-sin-corte: &sin-corte
+  update_config:
+    order: start-first
+    failure_action: rollback
+
 services:
   nginx:
     image: nginx:1.27-alpine
@@ -20,6 +40,12 @@ services:
 
   printscript-ui:
     image: ghcr.io/ing-sis-grupo10/printscript-ui:${IMAGE_TAG}
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/" ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    deploy: *sin-corte
     networks:
       - snippet-net
 
@@ -36,6 +62,8 @@ services:
       PRINTSCRIPT_SERVICE_URL: http://printscript-service:8080
       ASSET_SERVICE_URL: http://asset-service:8080/v1/asset
       SPRING_DATA_REDIS_HOST: redis
+    healthcheck: *java-health
+    deploy: *sin-corte
     networks:
       - snippet-net
 
@@ -49,6 +77,8 @@ services:
       AUTH0_MGMT_CLIENT_ID: ${AUTH0_MGMT_CLIENT_ID}
       AUTH0_MGMT_CLIENT_SECRET: ${AUTH0_MGMT_CLIENT_SECRET}
       JAVA_TOOL_OPTIONS: -Xmx512m
+    healthcheck: *java-health
+    deploy: *sin-corte
     networks:
       - snippet-net
 
@@ -57,6 +87,8 @@ services:
     environment:
       SPRING_DATA_REDIS_HOST: redis
       JAVA_TOOL_OPTIONS: -Xmx512m
+    healthcheck: *java-health
+    deploy: *sin-corte
     networks:
       - snippet-net
 
@@ -68,6 +100,7 @@ services:
       POSTGRES_DB: ${SNIPPET_DB_NAME}
     volumes:
       - snippet-db-data:/var/lib/postgresql/data
+    healthcheck: *postgres-health
     networks:
       - snippet-net
 
@@ -79,6 +112,7 @@ services:
       POSTGRES_DB: ${PERMISSION_DB_NAME}
     volumes:
       - permission-db-data:/var/lib/postgresql/data
+    healthcheck: *postgres-health
     networks:
       - snippet-net
 
@@ -105,6 +139,11 @@ services:
     command: redis-server --appendonly yes
     volumes:
       - redis-data:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     networks:
       - snippet-net
 
