@@ -38,14 +38,14 @@ else es OWNER
         runner --> snippet : 200 { violations }
 
         snippet -> assets : sube el código nuevo a "snippets/{contentId nuevo}"
+        group una sola transacción
         snippet -> sdb : UPDATE snippet (contentId nuevo, datos,\nlintStatus = VALID | INVALID, violaciones,\nformatStatus = PENDING, revisiones + 1)
+        snippet -> sdb : todos sus tests: last_status = PENDING,\nrun_revision + 1
+        end
         note right of sdb
-          Hasta este UPDATE sigue vigente la versión anterior completa.
+          Hasta confirmar sigue vigente la versión anterior completa.
         end note
         snippet -> assets : borra "snippets/{contentId anterior}"
-        snippet -> sdb : marca tests como PENDING
-        snippet -> redis : XADD format-requests.<lenguaje> { snippetId, revision, ... }
-        snippet -> redis : XADD test-requests.<lenguaje> (uno por test)\n{ snippetId, testId, revision, content, version, inputs, expectedOutputs }
 
         snippet --> nginx : 200 { snippet }
         nginx --> ui : 200 { snippet }
@@ -53,7 +53,10 @@ else es OWNER
     end
 end
 
-== Procesamiento asincrónico de los tests (no bloquea el update) ==
+== Formato y tests en segundo plano (no bloquean el update) ==
+
+snippet -> redis : XADD format-requests.<lenguaje> { snippetId, revision, ... }
+snippet -> redis : XADD test-requests.<lenguaje> (uno por test)\n{ snippetId, testId, revision, content, version, inputs, expectedOutputs }
 
 loop por cada test pendiente
     redis -> runner : XREADGROUP test-requests.<lenguaje>
@@ -61,7 +64,7 @@ loop por cada test pendiente
     runner -> redis : XADD test-results { language, snippetId, testId, revision, passed, outputs, error }
     runner -> redis : XACK test-requests.<lenguaje>
     redis -> snippet : XREADGROUP test-results
-    snippet -> sdb : guarda last_status, last_outputs, last_run_at
+    snippet -> sdb : si la revisión es la actual, guarda\nlast_status, last_outputs, last_error, last_run_at
     snippet -> redis : XACK test-results
 end
 

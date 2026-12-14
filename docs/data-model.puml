@@ -43,6 +43,8 @@ package "Snippet DB (PostgreSQL)" {
         last_outputs : JSONB
         last_error : TEXT
         last_run_at : TIMESTAMP
+        * run_revision : INT
+        sent_at : TIMESTAMP
     }
 
     entity "user_rules" as rule {

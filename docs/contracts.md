@@ -148,8 +148,8 @@ Respuesta de `/run`: `{ "passed": false, "outputs": ["Hola"], "error": null }`
 
 Snippet Service corre el test con `POST /test` del servicio del lenguaje del snippet.
 
-`GET /snippets/{id}/tests` incluye el resultado del último run de cada test (`lastStatus`: `NOT_RUN`,
-`PENDING`, `PASSED`, `FAILED`, `ERROR`), que también se actualiza con los tests automáticos (#16).
+`GET /snippets/{id}/tests` incluye el resultado del último run de cada test: `lastStatus` (`NOT_RUN`, `PENDING`,
+`PASSED`, `FAILED`, `ERROR`), `lastOutputs` y `lastError`. También se actualiza con los tests automáticos (#16).
 
 ### Reglas
 
@@ -361,7 +361,8 @@ acepta el código, el `status` es `INVALID` y `violations` trae los errores de s
   contenido cambiaron después), Snippet Service lo descarta.
 
 **Tests automáticos (#16):** al actualizar un snippet se publica un `test-requests.<lenguaje>` por cada uno de
-sus tests. El resultado no afecta al update.
+sus tests. El resultado no afecta al update. Cada test lleva su propia `revision`, que sube cuando se edita el test
+o el snippet: un resultado viejo se descarta, venga de la cola o de alguien que lo corrió a mano.
 
 **Re-validación por nueva versión del lenguaje (#17):** al arrancar, cada servicio de lenguaje publica su
 `implementationVersion` en `language-versions`. Snippet Service la compara con la última registrada para ese
