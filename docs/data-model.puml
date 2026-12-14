@@ -59,7 +59,8 @@ package "Snippet DB (PostgreSQL)" {
         * language : VARCHAR <<PK>>
         --
         * implementation_version : VARCHAR
-        * updated_at : TIMESTAMP
+        * announced_at : TIMESTAMP
+        * revalidated : BOOLEAN
     }
 }
 
