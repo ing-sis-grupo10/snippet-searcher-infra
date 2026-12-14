@@ -13,18 +13,20 @@ participant "Servicio de lenguaje\n(worker A)" as workerA
 participant "Servicio de lenguaje\n(worker B)" as workerB
 
 user -> ui : habilita / deshabilita reglas
-ui -> nginx : PUT /api/rules/lint (JWT)
-nginx -> snippet : PUT /rules/lint
+ui -> nginx : PUT /api/rules/lint?language= (JWT)
+nginx -> snippet : PUT /rules/lint?language=
 snippet -> snippet : valida JWT y obtiene userId
-snippet -> sdb : guarda las reglas del usuario
-snippet -> sdb : snippets del usuario (owner):\nlintStatus = PENDING, lintRevision + 1
+snippet -> workerA : POST /lint con un programa vacío\n(el lenguaje controla las reglas; si son inválidas, 400)
+workerA --> snippet : 200
+snippet -> sdb : guarda las reglas del usuario para ese lenguaje
+snippet -> sdb : snippets del usuario (owner) en ese lenguaje:\nlintStatus = PENDING, lintRevision + 1
 snippet --> nginx : 202 Accepted
 nginx --> ui : 202 Accepted
 ui --> user : reglas guardadas (re-linteo en curso)
 
 == Encolado (en segundo plano) ==
 
-loop por cada snippet del usuario
+loop por cada snippet del usuario en ese lenguaje
     snippet -> assets : lee "snippets/{contentId}"
     snippet -> redis : XADD lint-requests.<lenguaje>\n{ snippetId, revision, content, version, rules }
 end

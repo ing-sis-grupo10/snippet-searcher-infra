@@ -23,8 +23,6 @@ package "Snippet DB (PostgreSQL)" {
     }
 
     entity "lint_violation" as violation {
-        * id : UUID <<PK>>
-        --
         * snippet_id : UUID <<FK>>
         * rule : VARCHAR
         * line : INT
@@ -45,13 +43,12 @@ package "Snippet DB (PostgreSQL)" {
         last_run_at : TIMESTAMP
     }
 
-    entity "user_rule" as rule {
+    entity "user_rules" as rule {
         * user_id : VARCHAR <<PK>>
-        * type : VARCHAR <<PK>>
-        * name : VARCHAR <<PK>>
+        * language : VARCHAR <<PK>>
+        * kind : VARCHAR <<PK>>
         --
-        * enabled : BOOLEAN
-        value : VARCHAR
+        * rules : JSONB
     }
 
     entity "language_version" as parser {
@@ -100,7 +97,9 @@ note bottom of test
 end note
 
 note top of rule
-  type: LINT | FORMAT
+  kind: LINT | FORMAT
+  rules: [{ name, enabled, value }], las que
+  eligió el usuario
   owner_id / user_id: "sub" del JWT de Auth0
 end note
 
