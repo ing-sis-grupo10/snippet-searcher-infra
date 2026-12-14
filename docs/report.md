@@ -97,9 +97,13 @@ Cambiar una regla puede implicar reprocesar todos los snippets de un usuario. Po
 (varios workers se reparten los mensajes) y una lista de mensajes pendientes sin `ACK`, que es la base de la
 tolerancia a fallos.
 
+Se descartó Redis Pub/Sub porque no guarda los mensajes: si el worker está caído se pierden, y todas las réplicas
+reciben el mismo mensaje, así que repetirían el trabajo. Tampoco se usa la librería de ejemplo de la materia:
+confirma cada mensaje al recibirlo, y acá se necesita confirmar recién al terminar.
+
 ### Tolerancia a fallos (#12, #15)
 - El `ACK` se hace recién después de procesar: si un worker se cae, el mensaje no se pierde y otro lo retoma
-  (`XAUTOCLAIM`). Así el proceso continúa desde donde falló.
+  (`XCLAIM`). Así el proceso continúa desde donde falló.
 - Si un mismo mensaje se entregó más de 3 veces, se asume que el snippet hace fallar al worker: se marca
   `FAILED` y se saltea, sin frenar al resto.
 - Cada pedido lleva una `revision` del snippet. Si llega un resultado viejo (por ejemplo, el usuario cambió las

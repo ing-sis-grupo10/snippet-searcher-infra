@@ -240,9 +240,12 @@ Si `version` no se envía en `/rules/*`, se usa `defaultVersion`.
   "versions": ["1.0", "1.1"],
   "defaultVersion": "1.1",
   "implementationVersion": "3.1.0",
-  "contractVersion": "1"
+  "contractVersion": "1",
+  "extension": "ps"
 }
 ```
+
+`extension` es la extensión de los archivos del lenguaje, sin punto; puede ser `null`.
 
 `implementationVersion` es la versión del motor del lenguaje. Cuando cambia, los snippets de ese lenguaje
 se vuelven a validar (#17).
@@ -321,22 +324,36 @@ tipo JSON:
 Cada lenguaje consume sus propios streams de pedidos (`<operación>-requests.<lenguaje>`), así se escala por
 separado. Los resultados de todos los lenguajes vuelven por un mismo stream, que consume Snippet Service.
 
+Cada mensaje tiene un solo campo, `payload`, con el JSON de la tabla. Los workers de los lenguajes en Java los
+trae `language-core`.
+
 | Stream | Publica | Consume | Payload |
 |---|---|---|---|
 | `lint-requests.<lenguaje>` | Snippet | Servicio del lenguaje | `{ snippetId, revision, content, version, rules }` |
-| `lint-results` | Servicios de lenguaje | Snippet | `{ language, snippetId, revision, status: VALID \| INVALID \| FAILED, violations }` |
+| `lint-results` | Servicios de lenguaje | Snippet | `{ language, snippetId, revision, status: VALID \| INVALID \| FAILED, violations, error }` |
 | `format-requests.<lenguaje>` | Snippet | Servicio del lenguaje | `{ snippetId, revision, content, version, rules }` |
-| `format-results` | Servicios de lenguaje | Snippet | `{ language, snippetId, revision, status: DONE \| FAILED, content }` |
-| `test-requests.<lenguaje>` | Snippet | Servicio del lenguaje | `{ snippetId, testId, content, version, inputs, expectedOutputs }` |
-| `test-results` | Servicios de lenguaje | Snippet | `{ language, snippetId, testId, passed, outputs, error }` |
+| `format-results` | Servicios de lenguaje | Snippet | `{ language, snippetId, revision, status: DONE \| FAILED, content, error }` |
+| `test-requests.<lenguaje>` | Snippet | Servicio del lenguaje | `{ snippetId, testId, revision, content, version, inputs, expectedOutputs }` |
+| `test-results` | Servicios de lenguaje | Snippet | `{ language, snippetId, testId, revision, passed, outputs, error }` |
 | `language-versions` | Servicios de lenguaje | Snippet | `{ language, implementationVersion }` (al arrancar) |
 
+`error` dice por qué falló; es `null` si salió bien. En `lint-results`, si la versión actual del lenguaje ya no
+acepta el código, el `status` es `INVALID` y `violations` trae los errores de sintaxis, sin `rule`.
+
 **Tolerancia a fallos (#12, #15):**
-- Cada consumidor usa un *consumer group* y hace `ACK` recién después de procesar el mensaje.
-- Si un worker se cae, los mensajes sin `ACK` quedan pendientes; otro worker los retoma con `XAUTOCLAIM`
-  cuando llevan más de N segundos inactivos.
+- Cada consumidor usa un *consumer group* y hace `ACK` recién después de procesar el mensaje y
+  publicar el resultado. Después borra el pedido, para que el stream no crezca.
+- Si un worker se cae, los mensajes sin `ACK` quedan pendientes; otro worker los retoma cuando llevan más de
+  30 segundos inactivos (`XPENDING` y `XCLAIM`). Ningún trabajo puede durar más de la mitad de ese tiempo, así nadie
+  retoma uno que todavía se está procesando.
 - Si un mensaje ya se entregó más de 3 veces, el worker publica el resultado con `status: FAILED` y hace `ACK`:
   el snippet queda marcado y el proceso sigue con el resto.
+- Si el error es del pedido (por ejemplo, una regla que no existe), el resultado `FAILED` se publica enseguida:
+  reintentar daría lo mismo.
+- Un resultado puede llegar repetido si el worker se cae entre publicarlo y confirmar. Es inofensivo: es el mismo,
+  con la misma `revision`.
+- Redis guarda la cola en disco (AOF): si se reinicia, los trabajos pendientes siguen ahí.
+  Ante un corte brusco se puede perder, como mucho, el último segundo.
 - Cada pedido lleva la `revision` del snippet. Si llega un resultado con una revisión vieja (las reglas o el
   contenido cambiaron después), Snippet Service lo descarta.
 

@@ -49,6 +49,7 @@ services:
   printscript-service:
     image: ghcr.io/ing-sis-grupo10/printscript-service:${IMAGE_TAG}
     environment:
+      SPRING_DATA_REDIS_HOST: redis
       JAVA_TOOL_OPTIONS: -Xmx512m
     networks:
       - snippet-net
@@ -94,6 +95,10 @@ services:
 
   redis:
     image: redis:7-alpine
+    # Guarda en disco los trabajos en cola: si Redis se reinicia, no se pierden.
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
     networks:
       - snippet-net
 
@@ -105,4 +110,5 @@ volumes:
   snippet-db-data:
   permission-db-data:
   azurite-data:
+  redis-data:
 

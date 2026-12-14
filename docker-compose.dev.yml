@@ -24,6 +24,8 @@ services:
         - github_actor
         - github_token
     container_name: printscript-service
+    environment:
+      SPRING_DATA_REDIS_HOST: redis
     ports:
       - "8083:8080"
     restart: unless-stopped
@@ -106,14 +108,19 @@ services:
   redis:
     image: redis:7-alpine
     container_name: redis
+    # Guarda en disco los trabajos en cola: si Redis se reinicia, no se pierden.
+    command: redis-server --appendonly yes
     ports:
       - "6379:6379"
+    volumes:
+      - redis-data:/data
     restart: unless-stopped
 
 volumes:
   snippet-db-data:
   permission-db-data:
   azurite-data:
+  redis-data:
 
 secrets:
   github_actor:
