@@ -30,6 +30,7 @@ services:
       PERMISSION_SERVICE_URL: http://permission-service:8080
       PRINTSCRIPT_SERVICE_URL: http://printscript-service:8080
       ASSET_SERVICE_URL: http://asset-service:8080/v1/asset
+      SPRING_DATA_REDIS_HOST: redis
     networks:
       - snippet-net
 

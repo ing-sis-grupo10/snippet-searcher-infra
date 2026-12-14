@@ -92,6 +92,9 @@ Respuesta `201 Created`: el snippet creado. Respuesta `422`: lista de errores (v
 }
 ```
 
+`rule` es `null` si es un error de sintaxis: pasa cuando una versión nueva del lenguaje deja de aceptar un snippet
+que ya estaba guardado.
+
 `lintStatus`: `PENDING` (en proceso), `VALID`, `INVALID`, `FAILED` (no se pudo procesar).
 La validez se calcula con las reglas de lint del **owner** del snippet.
 

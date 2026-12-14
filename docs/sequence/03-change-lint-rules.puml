@@ -18,18 +18,27 @@ nginx -> snippet : PUT /rules/lint?language=
 snippet -> snippet : valida JWT y obtiene userId
 snippet -> workerA : POST /lint con un programa vacío\n(el lenguaje controla las reglas; si son inválidas, 400)
 workerA --> snippet : 200
-snippet -> sdb : guarda las reglas del usuario para ese lenguaje
-snippet -> sdb : snippets del usuario (owner) en ese lenguaje:\nlintStatus = PENDING, lintRevision + 1
+group una sola transacción
+    snippet -> sdb : guarda las reglas del usuario para ese lenguaje
+    snippet -> sdb : snippets del usuario (owner) en ese lenguaje:\nlintStatus = PENDING, lintRevision + 1, lintSentAt = null
+end
 snippet --> nginx : 202 Accepted
 nginx --> ui : 202 Accepted
 ui --> user : reglas guardadas (re-linteo en curso)
 
-== Encolado (en segundo plano) ==
+== Encolado (en segundo plano, una vez por segundo) ==
 
-loop por cada snippet del usuario en ese lenguaje
+snippet -> sdb : snippets PENDING sin enviar\n(o enviados hace más de 10 minutos sin respuesta)
+loop por cada uno
+    snippet -> sdb : reglas del owner
     snippet -> assets : lee "snippets/{contentId}"
     snippet -> redis : XADD lint-requests.<lenguaje>\n{ snippetId, revision, content, version, rules }
+    snippet -> sdb : lintSentAt = ahora
 end
+note over snippet, redis
+  La base es la que sabe qué falta. Si Redis está caído o el servicio se
+  reinicia, en la próxima vuelta se sigue desde donde quedó.
+end note
 
 == Procesamiento con tolerancia a fallos ==
 
@@ -38,12 +47,12 @@ redis --> workerA : mensaje snippet X
 workerA -> workerA : lintea snippet X
 
 alt worker A termina bien
-    workerA -> redis : XADD lint-results\n{ language, snippetId, revision, status: VALID | INVALID, violations }
+    workerA -> redis : XADD lint-results\n{ language, snippetId, revision, status: VALID | INVALID, violations, error }
     workerA -> redis : XACK lint-requests.<lenguaje>
 else worker A se cae antes del ACK
     workerA -[#red]> workerA : se cae
     note over redis : el mensaje queda pendiente\n(sin ACK) en el consumer group
-    workerB -> redis : XAUTOCLAIM lint-requests.<lenguaje>\n(mensajes inactivos hace más de N segundos)
+    workerB -> redis : XCLAIM lint-requests.<lenguaje>\n(mensajes inactivos hace más de 30 segundos)
     redis --> workerB : mensaje snippet X (entregas = 2)
     alt entregas <= 3
         workerB -> workerB : lintea snippet X
@@ -57,9 +66,9 @@ end
 == Resultados ==
 
 redis -> snippet : XREADGROUP lint-results (grupo snippet)
-alt revision == lintRevision del snippet
+alt sigue PENDING y la revision es la actual
     snippet -> sdb : actualiza lintStatus y reemplaza violaciones
-else revision vieja (hubo otro cambio de reglas después)
+else revision vieja (hubo otro cambio después) o resultado repetido
     snippet -> snippet : descarta el resultado
 end
 snippet -> redis : XACK lint-results
@@ -68,6 +77,7 @@ note over user, redis
   Formateo (US #11, #12): mismo flujo con PUT /rules/format,
   format-requests.<lenguaje> / format-results y formatStatus. Al recibir el
   resultado, Snippet Service guarda "snippets/{formattedContentId}" en Blob Storage.
+  El código que escribió el usuario nunca se modifica.
 end note
 
 @enduml

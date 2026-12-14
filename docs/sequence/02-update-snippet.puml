@@ -34,17 +34,18 @@ else es OWNER
         ui --> user : muestra regla incumplida, línea y columna
     else snippet válido
         runner --> snippet : 200 { valid: true }
+        snippet -> runner : POST /lint { content, version, rules }
+        runner --> snippet : 200 { violations }
 
         snippet -> assets : sube el código nuevo a "snippets/{contentId nuevo}"
-        snippet -> sdb : UPDATE snippet (contentId nuevo, datos,\nlintStatus = PENDING, formatStatus = PENDING, revisiones + 1)
+        snippet -> sdb : UPDATE snippet (contentId nuevo, datos,\nlintStatus = VALID | INVALID, violaciones,\nformatStatus = PENDING, revisiones + 1)
         note right of sdb
           Hasta este UPDATE sigue vigente la versión anterior completa.
         end note
         snippet -> assets : borra "snippets/{contentId anterior}"
         snippet -> sdb : marca tests como PENDING
-        snippet -> redis : XADD lint-requests.<lenguaje> { snippetId, revision, ... }
         snippet -> redis : XADD format-requests.<lenguaje> { snippetId, revision, ... }
-        snippet -> redis : XADD test-requests.<lenguaje> (uno por test)\n{ snippetId, testId, content, version, inputs, expectedOutputs }
+        snippet -> redis : XADD test-requests.<lenguaje> (uno por test)\n{ snippetId, testId, revision, content, version, inputs, expectedOutputs }
 
         snippet --> nginx : 200 { snippet }
         nginx --> ui : 200 { snippet }
@@ -57,7 +58,7 @@ end
 loop por cada test pendiente
     redis -> runner : XREADGROUP test-requests.<lenguaje>
     runner -> runner : ejecuta con los inputs y decide si pasó
-    runner -> redis : XADD test-results { language, snippetId, testId, passed, outputs, error }
+    runner -> redis : XADD test-results { language, snippetId, testId, revision, passed, outputs, error }
     runner -> redis : XACK test-requests.<lenguaje>
     redis -> snippet : XREADGROUP test-results
     snippet -> sdb : guarda last_status, last_outputs, last_run_at
@@ -65,7 +66,7 @@ loop por cada test pendiente
 end
 
 note over runner, redis
-  Lint y formato se procesan igual que en el diagrama 03.
+  El formato se procesa igual que en el diagrama 03.
 end note
 
 @enduml
