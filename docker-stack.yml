@@ -18,6 +18,11 @@ services:
       - ./certbot/conf:/etc/letsencrypt
       - ./certbot/www:/var/www/certbot
 
+  printscript-ui:
+    image: ghcr.io/ing-sis-grupo10/printscript-ui:${IMAGE_TAG}
+    networks:
+      - snippet-net
+
   snippet-service:
     image: ghcr.io/ing-sis-grupo10/snippet-service:${IMAGE_TAG}
     environment:
