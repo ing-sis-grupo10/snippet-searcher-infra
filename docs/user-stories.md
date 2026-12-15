@@ -6,8 +6,6 @@ Basadas en el documento de casos de uso de la cátedra (#1–#16), más la #17, 
 Los roles (desarrollador, administrador, investigador) describen puntos de vista, no permisos distintos.
 Todos los usuarios están autenticados con Auth0. Por snippet hay dos permisos: **OWNER** y **READ**.
 
-> Las historias #9, #10, #12 y #15 se implementan más adelante en la cursada, pero se incluyen en el diseño.
-
 | # | Historia | Diagrama de secuencia |
 |---|---|---|
 | 1, 3 | Crear snippet (archivo / editor) | [01-create-snippet](sequence/01-create-snippet.puml) |
@@ -15,7 +13,7 @@ Todos los usuarios están autenticados con Auth0. Por snippet hay dos permisos: 
 | 14, 15 (11, 12) | Cambiar reglas y reprocesar en segundo plano | [03-change-lint-rules](sequence/03-change-lint-rules.puml) |
 | 7 | Compartir snippet | [04-share-snippet](sequence/04-share-snippet.puml) |
 | 5 | Listar snippets | [05-list-snippets](sequence/05-list-snippets.puml) |
-| 9 | Correr un test | [06-run-test](sequence/06-run-test.puml) |
+| 9, 10 | Correr un test y ejecutar un snippet en vivo | [06-run-test](sequence/06-run-test.puml) |
 | 17 | Re-validar por nueva versión del parser | [07-new-parser-version](sequence/07-new-parser-version.puml) |
 
 ---

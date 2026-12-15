@@ -188,13 +188,28 @@ con un programa vacío, que las controla antes que el código.
 Una versión anterior del lenguaje puede tener menos reglas. Al procesar un snippet, Snippet Service solo envía
 las que existen en la versión de ese snippet.
 
-### Ejecución interactiva (más adelante)
+### Ejecución en vivo
 
 | Protocolo | Ruta | Descripción | US |
 |---|---|---|---|
 | WebSocket | `/snippets/{id}/run` | El servidor envía outputs y pedidos de input; el cliente responde inputs | #9, #10 |
 
-nginx debe reenviar los headers `Upgrade` y `Connection` para esta ruta.
+Cada conexión es una ejecución. Los mensajes son JSON con un campo `type`:
+
+| Quién | Mensaje | Cuándo |
+|---|---|---|
+| Cliente | `{ type: "start", token, testId }` | El primero. Con `testId` corre ese test; sin él, ejecuta el snippet |
+| Servidor | `{ type: "output", text }` | En el momento en que se imprime |
+| Servidor | `{ type: "input", text }` | El snippet necesita un input; `text` es el mensaje de `readInput` |
+| Cliente | `{ type: "input", value }` | La respuesta |
+| Servidor | `{ type: "end", error, passed }` | Al terminar; después cierra la conexión. `passed` solo en un test |
+
+El token va en el primer mensaje porque un navegador no puede mandar headers al abrir un WebSocket. No va en la URL,
+que queda en los logs. Snippet Service lo valida, controla el permiso y recién ahí se conecta al WebSocket `/run` del
+servicio de lenguaje, con los mismos mensajes pero con `content` y `version` en lugar del token.
+
+Si el usuario se va, la ejecución se corta. Dura como mucho 5 minutos. nginx reenvía los headers `Upgrade` y
+`Connection` para esta ruta.
 
 ---
 
