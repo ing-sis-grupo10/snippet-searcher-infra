@@ -1,74 +1,56 @@
 @startuml components
 title Snippet Searcher - Diagrama de componentes
 
-actor "Usuario" as user
+left to right direction
+skinparam linetype polyline
+skinparam nodesep 45
+skinparam ranksep 110
 
+actor "Usuario\n(navegador)" as user
 cloud "Auth0" as auth0
-cloud "Azure Blob Storage" as assets
+cloud "New Relic" as relic
 
-package "Snippet Searcher" {
-    component "UI (Web)" as ui
-
-    component "nginx" as nginx
-
-    package "Red interna" {
-        component "Snippet Service" as snippet
-        database "Snippet DB\n(PostgreSQL)" as sdb
-
-        component "Permission Service" as perm
-        database "Permission DB\n(PostgreSQL)" as pdb
-
-        package "Servicios de lenguaje" {
-            component "PrintScript Service" as runner
-            component "Otro lenguaje\n(futuro)" as other #line.dashed
-        }
-        artifact "language-core (librería)\ncontrato + kit de tests" as core
-        artifact "PrintScript (librería)" as pslib
-
-        queue "Redis Streams" as redis
-    }
+package "Máquina virtual (Docker Swarm)" as vm {
+    component "nginx\n(única entrada)" as nginx
+    component "UI\n(archivos de la página)" as ui
+    component "Snippet Service" as snippet
+    component "Permission Service" as perm
+    component "PrintScript Service" as runner
+    component "Otro lenguaje\n(futuro)" as other #line.dashed
+    component "Asset Service\n(provisto por la cátedra)" as assets
+    queue "Redis Streams" as redis
+    database "Snippet DB\n(PostgreSQL)" as sdb
+    database "Permission DB\n(PostgreSQL)" as pdb
+    database "Azurite\n(emulador de\nAzure Blob Storage)" as blobs
 }
 
+artifact "language-core (librería)\ncontrato + kit de tests" as core
+artifact "PrintScript (librería)" as pslib
+
 ' Entrada del usuario
-user --> ui : usa (navegador)
-ui --> auth0 : login (OAuth)
-ui --> nginx : HTTPS + JWT
-nginx --> snippet : REST (/api)
+user --> nginx : HTTPS + JWT
+user --> auth0 : login
+nginx --> ui : /
+nginx --> snippet : /api\nREST y WebSocket
 
 ' Snippet Service
 snippet --> sdb : JDBC
-snippet --> assets : lee/escribe contenido\n(original y formateado)
-snippet --> perm : REST (permisos, usuarios)
-snippet --> runner : REST (validar, formatear, correr tests)\nsegún languages.<lenguaje>.url
-snippet --> redis : publica pedidos\n(<operación>-requests.<lenguaje>)
+snippet --> perm : REST\npermisos y usuarios
+snippet --> assets : REST\ncontenido
+snippet --> runner : REST: validar, formatear, testear\nWebSocket: ejecución en vivo
+snippet <..> redis : pedidos y resultados
+redis <..> runner : pedidos y resultados
 
-' Procesamiento asincrónico
-redis ..> runner : consume los pedidos\nde su lenguaje
-runner ..> redis : publica resultados\ny versión del lenguaje
-redis ..> snippet : consume resultados\ny versión del lenguaje
-
-' Permission Service
+' Los demás
 perm --> pdb : JDBC
-perm --> auth0 : Management API (usuarios)
-
-' Servicios de lenguaje
-runner ..> core : implementa el contrato
+perm --> auth0 : Management API
+assets --> blobs : blobs
+runner ..> core : implementa
 runner ..> pslib : usa
-other ..> core : implementa el contrato
+other ..> core : implementa
 
-note right of nginx
-  Solo expone Snippet Service.
-  Snippet Service valida el JWT de Auth0;
-  Permission y los servicios de lenguaje
-  solo son accesibles desde la red interna.
-end note
-
-note bottom of runner
-  Sin estado. Un servicio por lenguaje,
-  todos con el mismo contrato HTTP y sus
-  propios streams de pedidos. Un lenguaje
-  nuevo es otro servicio y una línea en
-  languages.<lenguaje>.url.
-end note
+' Observabilidad
+vm ..> relic : logs, métricas y trazas
+relic ..> nginx : chequea el sitio\ncada minuto
 
 @enduml

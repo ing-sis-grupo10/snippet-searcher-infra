@@ -108,7 +108,7 @@ La validez se calcula con las reglas de lint del **owner** del snippet.
 `Content-Disposition: attachment`. El archivo se llama como el snippet, con la extensión de su lenguaje. Con `formatted=true` devuelve la versión formateada; si todavía no está
 lista (`formatStatus` distinto de `DONE`), Snippet Service la formatea en el momento con `POST /format` del servicio de su lenguaje.
 
-Contenido en Azure Blob Storage, contenedor `snippets`:
+Contenido en Asset Service (que lo guarda en Azurite), contenedor `snippets`:
 
 | Blob | Contenido |
 |---|---|
