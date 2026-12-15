@@ -170,9 +170,12 @@ encola el re-linteo de todos los snippets de ese lenguaje. Antes espera 2 minuto
 las réplicas se reemplazan de a una, y las viejas responderían con el motor anterior. El servicio sigue sin estado: solo informa su
 versión, y reiniciar o escalar el servicio no dispara reprocesamientos.
 
+### Ejecución en vivo con WebSocket
+Para ver cada output en el momento y pedir los inputs cuando hacen falta (#9, #10), una respuesta HTTP no alcanza: hay
+una sola, y al final. Con un WebSocket la conexión queda abierta y los dos lados hablan cuando quieren. El navegador
+se conecta a Snippet Service, que controla el permiso y hace de puente con el servicio de lenguaje: los servicios de
+lenguaje siguen sin conocer usuarios ni quedar expuestos.
+
 ## Pendientes para próximas iteraciones
-- **Ejecución en vivo (#9, #10):** hoy correr un test es una llamada REST que devuelve todos los outputs al
-  final. Para verlos a medida que se evalúan y pedir inputs en el momento se usará un WebSocket
-  (`/snippets/{id}/run`).
 - **Deploy:** cada servicio y base de datos en su contenedor Docker, orquestados con Docker Compose en
   desarrollo y Docker Swarm en las máquinas virtuales.
