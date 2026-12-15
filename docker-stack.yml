@@ -174,7 +174,8 @@ services:
 
   azurite:
     image: mcr.microsoft.com/azure-storage/azurite
-    command: azurite-blob --blobHost 0.0.0.0 --blobPort 10000
+    # Sin -l guarda en otra carpeta, fuera del volumen, y los archivos se pierden al recrear el contenedor.
+    command: azurite-blob -l /data --blobHost 0.0.0.0 --blobPort 10000
     volumes:
       - azurite-data:/data
     deploy:
