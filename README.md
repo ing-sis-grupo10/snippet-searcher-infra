@@ -10,6 +10,8 @@ Diseño e infraestructura de Snippet Searcher.
 - [Diagramas de secuencia](docs/sequence/)
 - [Modelo de datos](docs/data-model.puml)
 - [Contratos](docs/contracts.md)
+- [Deploy](docs/deploy.md)
+- [Diagnóstico de problemas](docs/diagnostico.md)
 
 ## Repositorios
 

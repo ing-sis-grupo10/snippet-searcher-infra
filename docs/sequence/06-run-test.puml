@@ -1,5 +1,5 @@
 @startuml 06-run-test
-title Correr un test de un snippet (US #9)
+title Ejecutar un snippet o un test en vivo (US #9 y #10)
 autonumber
 
 actor "Usuario" as user
@@ -11,35 +11,44 @@ database "Snippet DB" as sdb
 participant "Azure Blob Storage" as assets
 participant "Servicio de lenguaje\n(PrintScript)" as runner
 
-user -> ui : abre el snippet y elige "correr test"
-ui -> nginx : POST /api/snippets/{id}/tests/{testId}/run (JWT)
-nginx -> snippet : POST /snippets/{id}/tests/{testId}/run
+user -> ui : abre el snippet y elige "ejecutar" o "correr test"
+ui -> nginx : abre WebSocket /api/snippets/{id}/run
+nginx -> snippet : WebSocket /snippets/{id}/run
+ui -> snippet : start { token, testId? }
 snippet -> snippet : valida JWT y obtiene userId
-
 snippet -> perm : GET /permissions/check?userId=&snippetId=
 alt sin acceso
     perm --> snippet : 404
-    snippet --> nginx : 404
-    nginx --> ui : 404
-    ui --> user : snippet no encontrado
+    snippet --> ui : end { error } y cierra
 else OWNER o READ
     perm --> snippet : OWNER / READ
-    snippet -> sdb : obtiene el test (inputs, expectedOutputs) y la versión
+    snippet -> sdb : lenguaje y versión\n(y el test, si hay testId)
     snippet -> assets : lee "snippets/{contentId}"
-    snippet -> snippet : URL del servicio del lenguaje\n(languages.<lenguaje>.url)
-    snippet -> runner : POST /test { content, version, inputs, expectedOutputs }
-    runner -> runner : ejecuta, entregando inputs en orden,\ncaptura cada salida y decide si pasó
-    runner --> snippet : 200 { passed, outputs, error }
-    snippet -> sdb : guarda last_status, last_outputs, last_run_at
-    snippet --> nginx : 200 { passed, outputs, error }
-    nginx --> ui : 200
-    ui --> user : muestra outputs y si pasó
+    snippet -> runner : abre WebSocket /run
+    snippet -> runner : start { content, version, inputs?, expectedOutputs? }
+    loop hasta que termina
+        runner --> snippet : output { text }
+        snippet --> ui : output { text }
+        ui --> user : muestra la línea en el momento
+        opt ejecución interactiva y el código pide un input
+            runner --> snippet : input { text }
+            snippet --> ui : input { text }
+            user -> ui : escribe el valor
+            ui -> snippet : input { value }
+            snippet -> runner : input { value }
+        end
+    end
+    runner --> snippet : end { error, passed }
+    opt es un test
+        snippet -> sdb : guarda el resultado
+    end
+    snippet --> ui : end { error, passed }
+    ui --> user : muestra cómo terminó y, si es un test, si pasó
 end
 
 note over ui, runner
-  Para mostrar los outputs "a medida que se evalúan" (#9) y la
-  ejecución interactiva (#10), la llamada se reemplaza más adelante
-  por un WebSocket: /snippets/{id}/run.
+  Si el usuario se va, se cierran las dos conexiones
+  y la ejecución se corta.
 end note
 
 @enduml
