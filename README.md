@@ -2,6 +2,12 @@
 
 Diseño e infraestructura de Snippet Searcher.
 
+## Arquitectura
+
+![Diagrama de componentes](docs/components/components.png)
+
+Se genera a partir de [components.puml](docs/components/components.puml).
+
 ## Documentación
 
 - [Arquitectura](docs/report.md)

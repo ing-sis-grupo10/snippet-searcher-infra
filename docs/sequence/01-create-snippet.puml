@@ -7,7 +7,7 @@ participant "UI" as ui
 participant "nginx" as nginx
 participant "Snippet Service" as snippet
 participant "Servicio de lenguaje\n(PrintScript)" as runner
-participant "Azure Blob Storage" as assets
+participant "Asset Service" as assets
 database "Snippet DB" as sdb
 participant "Permission Service" as perm
 queue "Redis Streams" as redis
