@@ -16,7 +16,9 @@ mensajes. La autenticación se delega en Auth0.
 | [components/components.puml](components/components.puml) | Diagrama de componentes |
 | [sequence/](sequence/) | Diagramas de secuencia de los workflows principales |
 | [data-model.puml](data-model.puml) | Modelo de datos |
-| [contracts.md](contracts.md) | Endpoints HTTP y eventos de cada servicio |
+| [contracts.md](contracts.md) | Endpoints HTTP, WebSocket y eventos de cada servicio |
+| [deploy.md](deploy.md) | Ambientes, CI/CD y secretos |
+| [diagnostico.md](diagnostico.md) | Alertas y qué hacer ante una falla |
 
 ## Componentes
 
@@ -39,6 +41,7 @@ mensajes. La autenticación se delega en Auth0.
 | Interacción | Tipo | Motivo |
 |---|---|---|
 | UI → nginx → Snippet Service | REST síncrono | El usuario espera la respuesta. |
+| UI → nginx → Snippet Service → servicio de lenguaje (ejecución en vivo) | WebSocket | Los outputs se ven en el momento y los inputs se piden cuando hacen falta (#9, #10). |
 | Snippet → Permission | REST síncrono | Cada operación necesita saber el rol antes de seguir. |
 | Snippet → servicio de lenguaje (`/validate`, `/test`, `/format` al descargar) | REST síncrono | El resultado se muestra en el momento: un snippet inválido no se guarda. |
 | Snippet → servicio de lenguaje (lint, formato, tests automáticos) | Redis Streams, asíncrono, un stream por lenguaje | Pueden ser muchos snippets; el usuario no debe esperar (#12, #15, #16). |
@@ -176,6 +179,6 @@ una sola, y al final. Con un WebSocket la conexión queda abierta y los dos lado
 se conecta a Snippet Service, que controla el permiso y hace de puente con el servicio de lenguaje: los servicios de
 lenguaje siguen sin conocer usuarios ni quedar expuestos.
 
-## Pendientes para próximas iteraciones
-- **Deploy:** cada servicio y base de datos en su contenedor Docker, orquestados con Docker Compose en
-  desarrollo y Docker Swarm en las máquinas virtuales.
+## Operación
+- [Deploy](deploy.md): ambientes, cómo llega un cambio a producción y dónde están los secretos.
+- [Diagnóstico](diagnostico.md): alertas, cómo seguir un pedido y qué hacer ante una falla.
