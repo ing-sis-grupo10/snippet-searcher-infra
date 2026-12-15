@@ -7,7 +7,7 @@ participant "Servicio de lenguaje\n(PrintScript)" as runner
 queue "Redis Streams" as redis
 participant "Snippet Service" as snippet
 database "Snippet DB" as sdb
-participant "Azure Blob Storage" as assets
+participant "Asset Service" as assets
 
 dev -> runner : deploy con una nueva versión del motor\n(librería PrintScript)
 runner -> runner : arranca

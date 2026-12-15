@@ -32,8 +32,10 @@ mensajes. La autenticación se delega en Auth0.
 | **language-core** (librería) | Contrato de los servicios de lenguaje para implementarlo en Java: controller, DTOs, errores, validación de reglas, `/info` y el kit de tests de contrato. |
 | **Snippet DB** (PostgreSQL) | Metadata de snippets, violaciones de lint, tests y sus resultados, reglas por usuario y versión registrada de cada lenguaje. |
 | **Permission DB** (PostgreSQL) | Permisos por snippet y usuario. |
-| **Azure Blob Storage** | Contenido de los snippets: versión original y formateada. |
+| **Asset Service** | Servicio provisto por la cátedra: guarda y devuelve archivos por HTTP. Ahí está el contenido de los snippets, original y formateado. |
+| **Azurite** | Emulador de Azure Blob Storage, donde Asset Service guarda los archivos. |
 | **Redis Streams** | Cola de trabajos asíncronos (lint, formato, tests) y de sus resultados. |
+| **New Relic** | Recibe logs, métricas y trazas de los servicios, chequea el sitio desde afuera y manda las alertas. |
 | **Auth0** | Login de usuarios (OAuth) y Management API para buscar usuarios. |
 
 ## Comunicación
@@ -118,8 +120,14 @@ confirma cada mensaje al recibirlo, y acá se necesita confirmar recién al term
 ### PostgreSQL para metadata, Blob Storage para contenido
 Listar snippets requiere filtrar, ordenar y paginar por nombre, lenguaje y validez, y cruzar con permisos: eso
 lo resuelve una base relacional. El contenido, en cambio, puede ser grande, se lee entero y nunca se consulta
-por partes, así que se guarda en Blob Storage y la base solo guarda su metadata. Se usa Azure Blob Storage
-porque la infraestructura de la materia corre en Azure.
+por partes, así que se guarda en Blob Storage y la base solo guarda su metadata. El acceso es a
+través de Asset Service, el servicio de la cátedra.
+
+En las máquinas no se usa una cuenta de Azure Storage sino **Azurite**, el emulador oficial de Microsoft: no tiene
+costo y es el mismo en local, dev y prod. Los archivos quedan en un volumen de Docker. Su contra es que están en el
+disco de una sola máquina, sin las copias que hace Azure. Para pasar a Azure Storage alcanza con cambiar la dirección
+y la clave de Asset Service: Snippet Service no se entera. La clave que figura en `docker-stack.yml` no es un secreto:
+es la que Azurite trae de fábrica, pública e igual para todos, y no abre ninguna cuenta real.
 
 ### Operaciones que tocan varios servicios
 Un snippet está repartido en tres lugares: los datos en la base, el código en Blob Storage y los permisos en

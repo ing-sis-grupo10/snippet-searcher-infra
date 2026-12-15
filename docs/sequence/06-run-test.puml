@@ -8,7 +8,7 @@ participant "nginx" as nginx
 participant "Snippet Service" as snippet
 participant "Permission Service" as perm
 database "Snippet DB" as sdb
-participant "Azure Blob Storage" as assets
+participant "Asset Service" as assets
 participant "Servicio de lenguaje\n(PrintScript)" as runner
 
 user -> ui : abre el snippet y elige "ejecutar" o "correr test"
