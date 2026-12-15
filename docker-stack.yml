@@ -18,6 +18,15 @@ x-sin-corte: &sin-corte
     order: start-first
     failure_action: rollback
 
+# Logs, métricas y trazas a New Relic. La clave está en el secreto newrelic_config.
+x-new-relic: &new-relic
+  NEW_RELIC_AGENT_ENABLED: "true"
+  NEW_RELIC_LOG_FILE_NAME: STDOUT
+  # Manda también los datos que acompañan a cada log (MDC), como el requestId.
+  NEW_RELIC_APPLICATION_LOGGING_FORWARDING_CONTEXT_DATA_ENABLED: "true"
+  # Los logs en JSON, para poder filtrar por campo.
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: logstash
+
 services:
   nginx:
     image: nginx:1.27-alpine
@@ -52,6 +61,8 @@ services:
   snippet-service:
     image: ghcr.io/ing-sis-grupo10/snippet-service:${IMAGE_TAG}
     environment:
+      <<: *new-relic
+      NEW_RELIC_APP_NAME: snippet-service-${IMAGE_TAG}
       SPRING_DATASOURCE_URL: jdbc:postgresql://snippet-db:5432/${SNIPPET_DB_NAME}
       SPRING_DATASOURCE_USERNAME: ${SNIPPET_DB_USER}
       SPRING_CONFIG_IMPORT: configtree:/run/secrets/
@@ -70,6 +81,8 @@ services:
         limits:
           memory: 768M
     secrets:
+      - source: newrelic_config
+        target: /app/newrelic.yml
       - source: snippet_db_password
         target: spring.datasource.password
     networks:
@@ -78,6 +91,8 @@ services:
   permission-service:
     image: ghcr.io/ing-sis-grupo10/permission-service:${IMAGE_TAG}
     environment:
+      <<: *new-relic
+      NEW_RELIC_APP_NAME: permission-service-${IMAGE_TAG}
       SPRING_DATASOURCE_URL: jdbc:postgresql://permission-db:5432/${PERMISSION_DB_NAME}
       SPRING_DATASOURCE_USERNAME: ${PERMISSION_DB_USER}
       SPRING_CONFIG_IMPORT: configtree:/run/secrets/
@@ -91,6 +106,8 @@ services:
         limits:
           memory: 768M
     secrets:
+      - source: newrelic_config
+        target: /app/newrelic.yml
       - source: permission_db_password
         target: spring.datasource.password
       - source: auth0_mgmt_client_secret
@@ -101,6 +118,8 @@ services:
   printscript-service:
     image: ghcr.io/ing-sis-grupo10/printscript-service:${IMAGE_TAG}
     environment:
+      <<: *new-relic
+      NEW_RELIC_APP_NAME: printscript-service-${IMAGE_TAG}
       SPRING_DATA_REDIS_HOST: redis
       JAVA_TOOL_OPTIONS: -Xmx512m
     healthcheck: *java-health
@@ -110,6 +129,9 @@ services:
       resources:
         limits:
           memory: 768M
+    secrets:
+      - source: newrelic_config
+        target: /app/newrelic.yml
     networks:
       - snippet-net
 
@@ -164,13 +186,17 @@ services:
   asset-service:
     image: ghcr.io/austral-ingsis/snippet-asset-service:latest
     environment:
+      <<: *new-relic
+      NEW_RELIC_APP_NAME: asset-service-${IMAGE_TAG}
       AZURE_HOST: http://azurite
       AZURE_STORAGE_CONNECTION_STRING: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
-      NEW_RELIC_AGENT_ENABLED: "false"
     deploy:
       resources:
         limits:
           memory: 768M
+    secrets:
+      - source: newrelic_config
+        target: /app/newrelic.yml
     networks:
       - snippet-net
 
@@ -209,5 +235,7 @@ secrets:
   permission_db_password:
     external: true
   auth0_mgmt_client_secret:
+    external: true
+  newrelic_config:
     external: true
 
