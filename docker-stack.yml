@@ -4,7 +4,8 @@ x-java-health: &java-health
   interval: 10s
   timeout: 3s
   retries: 6
-  start_period: 60s
+  # Si arrancan varios a la vez tardan minutos. En este tiempo las fallas no cuentan; apenas responde, está sano.
+  start_period: 300s
 
 x-postgres-health: &postgres-health
   test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
